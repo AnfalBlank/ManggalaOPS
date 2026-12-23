@@ -78,6 +78,7 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
   const { loading, kirim } = useKirimSekali();
   const [clientId, setClientId] = useState(invoice ? String(invoice.clientId) : "");
   const [paymentMethod, setPaymentMethod] = useState(invoice?.paymentMethod ?? "CBD");
+  const [tanggalTerbit, setTanggalTerbit] = useState(() => (invoice?.date ? new Date(invoice.date) : new Date()).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }));
   const [dueDate, setDueDate] = useState(invoice?.dueDate?.slice(0, 10) ?? "");
   const [attachment, setAttachment] = useState(invoice?.attachment ?? "-");
   const [subject, setSubject] = useState(invoice?.subject ?? "Invoice");
@@ -91,6 +92,17 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
   const [signatoryTitle, setSignatoryTitle] = useState(invoice?.signatoryTitle ?? "Manager Marketing");
   const [taxPercent, setTaxPercent] = useState(invoice && invoice.subtotal ? String(Number(((invoice.tax / invoice.subtotal) * 100).toFixed(2))) : "11");
   const [defaultTaxPercent, setDefaultTaxPercent] = useState(11);
+  // Tagihan baru: jatuh tempo = tanggal terbit + hari jatuh tempo dari Setelan, ikut geser kalau tanggal terbit diganti.
+  const [hariJatuhTempo, setHariJatuhTempo] = useState<number | null>(null);
+  const tambahHariKe = (tanggal: string, hari: number) => {
+    const d = new Date(`${tanggal}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + hari);
+    return d.toISOString().slice(0, 10);
+  };
+  const gantiTanggalTerbit = (nilai: string) => {
+    setTanggalTerbit(nilai);
+    if (!invoice && hariJatuhTempo !== null && nilai) setDueDate(tambahHariKe(nilai, hariJatuhTempo));
+  };
   const selectedClientName = clients.find((client) => String(client.id) === clientId)?.name;
   const poKlienIni = poTerbuka.filter((po) => String(po.clientId) === clientId);
   const [items, setItems] = useState<Array<{ description: string; qty: string; unit: string; unitPrice: string }>>(
@@ -114,9 +126,9 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
         // Alamat penerima = alamat klien (diisi pas klien dipilih), bukan alamat kantor sendiri.
         setIntroduction(`Bersama ini kami sampaikan tagihan dari ${settings.companyName ?? "PT. Manggala Utama Indonesia"} atas pekerjaan atau pengadaan yang telah kami laksanakan dengan rincian sebagai berikut:`);
         setTerms(`Pembayaran sesuai metode yang disepakati\nMohon mencantumkan nomor tagihan pada transfer\nTagihan jatuh tempo ${settings.invoiceDueDays ?? 14} hari`);
-        const nextDueDate = new Date();
-        nextDueDate.setDate(nextDueDate.getDate() + Number(settings.invoiceDueDays ?? 14));
-        setDueDate(nextDueDate.toISOString().slice(0, 10));
+        const hari = Number(settings.invoiceDueDays ?? 14) || 14;
+        setHariJatuhTempo(hari);
+        setDueDate(tambahHariKe(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }), hari));
         // Tagihan pakai penanda tangan tagihan/kwitansi dari Setelan (bukan penanda tangan penawaran).
         if (settings.defaultSignatoryName) setSignatoryName(String(settings.defaultSignatoryName));
         if (settings.defaultSignatoryTitle) setSignatoryTitle(String(settings.defaultSignatoryTitle));
@@ -169,8 +181,9 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
             </div>
           ) : null}
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="grid gap-2"><Label>Klien</Label><Select value={clientId} onValueChange={handleClientChange}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih klien">{selectedClientName}</SelectValue></SelectTrigger><SelectContent>{clients.map((client) => <SelectItem key={client.id} value={String(client.id)}>{client.name}</SelectItem>)}</SelectContent></Select></div>
-            <div className="grid gap-2"><Label>Jatuh tempo</Label><Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
+            <div className="grid gap-2 md:col-span-2"><Label>Klien</Label><Select value={clientId} onValueChange={handleClientChange}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih klien">{selectedClientName}</SelectValue></SelectTrigger><SelectContent>{clients.map((client) => <SelectItem key={client.id} value={String(client.id)}>{client.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="grid gap-2"><Label>Tanggal terbit</Label><Input type="date" value={tanggalTerbit} onChange={(e) => gantiTanggalTerbit(e.target.value)} /></div>
+            <div className="grid gap-2"><Label>Jatuh tempo</Label><Input type="date" value={dueDate} min={tanggalTerbit || undefined} onChange={(e) => setDueDate(e.target.value)} /></div>
             <div className="grid gap-2"><Label>Cara bayar</Label><Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value ?? "CBD")}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih cara bayar">{(value: string) => LABEL_CARA_BAYAR[value] ?? value}</SelectValue></SelectTrigger><SelectContent><SelectItem value="CBD">{LABEL_CARA_BAYAR.CBD}</SelectItem><SelectItem value="Term">{LABEL_CARA_BAYAR.Term}</SelectItem></SelectContent></Select></div>
             <div className="grid gap-2"><Label>PPN (%)</Label><Input type="number" min="0" step="0.01" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} placeholder="11" /></div>
           </div>
@@ -223,11 +236,12 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => { setOpen(false); if (invoice) onSelesai(); }}>Batal</Button>
-          <Button disabled={loading || !clientId || total <= 0 || computedItems.some((item) => !item.description || item.amount <= 0)} onClick={() => kirim(async () => {
+          <Button disabled={loading || !clientId || !tanggalTerbit || total <= 0 || computedItems.some((item) => !item.description || item.amount <= 0)} onClick={() => kirim(async () => {
             if (!(await tanyaSimpan(invoice ? "Simpan perubahan tagihan?" : "Buat tagihan baru?"))) return;
             try {
               await send(invoice ? `/api/invoices/${invoice.id}` : "/api/invoices", invoice ? "PATCH" : "POST", {
                 clientId,
+                date: tanggalTerbit,
                 dueDate,
                 paymentMethod,
                 attachment,

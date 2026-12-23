@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { kunciTanggal, rapikanMasaBerlaku, tambahHari } from "@/lib/masa-berlaku";
 import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const settings = await getAppSettings();
-    const validityDays = settings.quotationValidityDays ?? 7;
+    const validityDays = rapikanMasaBerlaku(settings.quotationValidityDays ?? 7);
     const taxPercent = normalizeTaxPercent(settings.defaultTaxPercent, 11);
     const subtotal = Number(lead.estimatedValue ?? 0);
     const { tax, total } = computeOutputTax(subtotal, taxPercent);
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         clientId: lead.clientId,
         projectId: null,
         date: tanggal,
-        validUntil: new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000),
+        validUntil: new Date(tambahHari(kunciTanggal(tanggal), validityDays)),
         paymentMethod: settings.defaultPaymentMethod ?? "CBD",
         subject: `Penawaran ${lead.serviceName}`,
         signatoryName: settings.defaultSignatoryName,

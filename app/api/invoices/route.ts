@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
 
     const tanggal = body.date ? new Date(body.date) : new Date();
     ensure(!Number.isNaN(tanggal.getTime()), "Tanggal tagihan gak valid");
+    ensure(!dueDate || dueDate.getTime() >= tanggal.getTime(), "Jatuh tempo gak boleh sebelum tanggal terbit");
     const { invoiceId, nomor } = await db.transaction(async (tx) => {
       const nomor = await ambilNomor(tx, "INV", tanggal);
       const inserted = await tx.insert(invoices).values({

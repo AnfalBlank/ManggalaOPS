@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/auth";
 import { getQuotations } from "@/lib/data";
 import { parseMoneyInput } from "@/lib/money";
 import { computeOutputTax, normalizeTaxPercent } from "@/lib/output-tax";
+import { salahBerlakuSampai } from "@/lib/masa-berlaku";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -29,11 +30,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const { tax, total } = computeOutputTax(subtotal, normalizeTaxPercent(body.taxPercent, 11));
 
+    const lama = await db.query.quotations.findFirst({ where: eq(quotations.id, quotationId) });
+    ensure(lama, "Penawaran tidak ditemukan");
+    // Masa berlaku maks 14 hari dari tanggal penawaran.
+    ensure(body.validUntil, "Isi masa berlaku penawaran");
+    const berlakuSampai = String(body.validUntil).slice(0, 10);
+    const salahBerlaku = salahBerlakuSampai(lama.date, berlakuSampai);
+    ensure(!salahBerlaku, salahBerlaku ?? "");
+
     await db.transaction(async (tx) => {
       await tx.update(quotations).set({
         clientId: ensurePositiveInt(body.clientId, "clientId"),
         projectId: body.projectId ? ensurePositiveInt(body.projectId, "projectId") : null,
-        validUntil: body.validUntil ? new Date(body.validUntil) : null,
+        validUntil: new Date(berlakuSampai),
         paymentMethod: trimString(body.paymentMethod, 50) || "CBD",
         attachment: nullableTrim(body.attachment, 500),
         subject: nullableTrim(body.subject, 500),

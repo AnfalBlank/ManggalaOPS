@@ -151,6 +151,11 @@
   color: var(--foreground);
 }
 
+/* Preloader awal sudah pernah tampil di sesi ini: jangan sempat kelihatan lagi pas reload. */
+html[data-preloader="lewati"] [data-preloader-awal] {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

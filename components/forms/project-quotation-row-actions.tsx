@@ -36,6 +36,7 @@ type QuotationRow = {
   tax: number;
   total: number;
   status: string;
+  date?: string | null;
   validUntil: string | null;
   paymentMethod: string | null;
   attachment: string | null;

@@ -33,12 +33,20 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       ensure(!po || po.clientId === clientId, "Tagihan ini nyambung ke PO klien, kliennya gak bisa diganti");
     }
 
+    // Tanggal terbit boleh diubah. Nomor tagihan tetap (sudah dikunci pas dibuat); jurnal ikut tanggal baru.
+    const tanggal = body.date ? new Date(body.date) : lama.date;
+    ensure(!Number.isNaN(tanggal.getTime()), "Tanggal tagihan gak valid");
+    const dueDate = body.dueDate ? new Date(body.dueDate) : null;
+    ensure(!dueDate || !Number.isNaN(dueDate.getTime()), "Tanggal jatuh tempo gak valid");
+    ensure(!dueDate || dueDate.getTime() >= tanggal.getTime(), "Jatuh tempo gak boleh sebelum tanggal terbit");
+
     await db.transaction(async (tx) => {
       await tx
         .update(invoices)
         .set({
           clientId,
-          dueDate: body.dueDate ? new Date(body.dueDate) : null,
+          date: tanggal,
+          dueDate,
           paymentMethod: trimString(body.paymentMethod, 50) || "CBD",
           attachment: nullableTrim(body.attachment, 500),
           subject: nullableTrim(body.subject, 500),
@@ -71,7 +79,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     });
 
     await upsertInvoiceJournal(invoiceId);
-    await audit({ userId: user.id, action: "invoice.update", entity: "invoice", entityId: invoiceId, payload: { total } });
+    await audit({ userId: user.id, action: "invoice.update", entity: "invoice", entityId: invoiceId, payload: { total, ...(tanggal.getTime() !== lama.date.getTime() ? { tanggalLama: lama.date.toISOString(), tanggalBaru: tanggal.toISOString() } : {}) } });
     return NextResponse.json({ ok: true, data: await getInvoices() });
   } catch (error) {
     return toErrorResponse(error, "Gagal menyimpan tagihan");

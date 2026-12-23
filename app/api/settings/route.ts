@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rapikanMasaBerlaku } from "@/lib/masa-berlaku";
 import { desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -29,7 +30,7 @@ export async function PUT(request: NextRequest) {
       companyPhone: String(body.companyPhone ?? "").trim() || null,
       companyAddress: String(body.companyAddress ?? "").trim() || null,
       defaultTaxPercent: Number(body.defaultTaxPercent ?? 11) || 11,
-      quotationValidityDays: Number(body.quotationValidityDays ?? 7) || 7,
+      quotationValidityDays: rapikanMasaBerlaku(body.quotationValidityDays ?? 7),
       invoiceDueDays: Number(body.invoiceDueDays ?? 14) || 14,
       defaultPaymentMethod: String(body.defaultPaymentMethod ?? "CBD").trim() || "CBD",
       defaultSignatoryName: String(body.defaultSignatoryName ?? "Muhammad Hidayat").trim() || "Muhammad Hidayat",

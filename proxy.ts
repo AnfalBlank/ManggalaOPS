@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   "/_next",
   "/favicon.ico",
   "/manggala-logo.png",
+  "/offline", // halaman "tidak ada koneksi" PWA, disimpan service worker
 ];
 
 // A cookie alone is not proof of login: look the session up, check expiry, and read the role.

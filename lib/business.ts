@@ -89,6 +89,9 @@ export async function upsertInvoiceJournal(invoiceId: number) {
       referenceId: `invoice:${invoiceId}`,
     }).returning({ id: journals.id });
     journalId = inserted[0]?.id;
+  } else if (existingJournal && existingJournal.date?.getTime() !== invoice.date.getTime()) {
+    // Tanggal terbit tagihan diubah: tanggal jurnalnya ikut, biar laporan per periode tetap pas.
+    await db.update(journals).set({ date: invoice.date }).where(eq(journals.id, journalId));
   }
 
   if (!journalId) throw new Error("Gagal membuat jurnal invoice");

@@ -9,6 +9,7 @@ import { getQuotations } from "@/lib/data";
 import { parseMoneyInput } from "@/lib/money";
 import { computeOutputTax, normalizeTaxPercent } from "@/lib/output-tax";
 import { ambilNomor } from "@/lib/nomor-dokumen";
+import { kunciTanggal, salahBerlakuSampai, tambahHari } from "@/lib/masa-berlaku";
 
 export async function GET() {
   try {
@@ -39,15 +40,20 @@ export async function POST(request: NextRequest) {
 
     const { tax, total } = computeOutputTax(subtotal, normalizeTaxPercent(body.taxPercent, 11));
 
+    const tanggal = new Date();
+    // Masa berlaku maks 14 hari dari tanggal penawaran; kosong = 7 hari.
+    const berlakuSampai = body.validUntil ? String(body.validUntil).slice(0, 10) : tambahHari(kunciTanggal(tanggal), 7);
+    const salahBerlaku = salahBerlakuSampai(tanggal, berlakuSampai);
+    ensure(!salahBerlaku, salahBerlaku ?? "");
+
     const quotationId = await db.transaction(async (tx) => {
-      const tanggal = new Date();
       const nomor = await ambilNomor(tx, "SP", tanggal);
       const inserted = await tx.insert(quotations).values({
         nomor,
         clientId,
         projectId: body.projectId ? ensurePositiveInt(body.projectId, "projectId") : null,
         date: tanggal,
-        validUntil: body.validUntil ? new Date(body.validUntil) : null,
+        validUntil: new Date(berlakuSampai),
         paymentMethod: trimString(body.paymentMethod, 50) || "CBD",
         attachment: nullableTrim(body.attachment, 500),
         subject: nullableTrim(body.subject, 500),

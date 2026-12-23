@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { parseMoneyInput } from "@/lib/money";
 import { labelStatus } from "@/lib/label-status";
+import { MASA_BERLAKU_MAKS, PILIHAN_MASA_BERLAKU, gantiHariDiSyarat, kunciTanggal, rapikanMasaBerlaku, selisihHari, tambahHari } from "@/lib/masa-berlaku";
 
 const LABEL_BAYAR: Record<string, string> = { CBD: "CBD (bayar sebelum kirim)", Term: "Termin (bayar setelah tagihan)" };
 
@@ -33,6 +34,7 @@ type QuotationRow = {
   total: number;
   status: string;
   paymentMethod: string | null;
+  date?: string | null;
   validUntil: string | null;
   attachment?: string | null;
   subject?: string | null;
@@ -120,7 +122,14 @@ function QuotationDialogForm({ clients, projects, quotation, onSelesai }: { clie
   const [projectId, setProjectId] = useState(quotation?.projectId ? String(quotation.projectId) : "none");
   const [status, setStatus] = useState(quotation?.status ?? "Draft");
   const [paymentMethod, setPaymentMethod] = useState(quotation?.paymentMethod ?? "CBD");
-  const [validUntil, setValidUntil] = useState(quotation?.validUntil?.slice(0, 10) ?? "");
+  // Masa berlaku: 7 atau 14 hari dari tanggal penawaran (maks 14). "Berlaku sampai" dihitung otomatis.
+  const tanggalPenawaran = kunciTanggal(quotation?.date ? new Date(quotation.date) : new Date());
+  const [masaBerlaku, setMasaBerlaku] = useState(() => {
+    if (!quotation?.validUntil) return 7;
+    const hari = selisihHari(tanggalPenawaran, quotation.validUntil.slice(0, 10));
+    return hari > 7 ? MASA_BERLAKU_MAKS : 7;
+  });
+  const validUntil = tambahHari(tanggalPenawaran, masaBerlaku);
   const [attachment, setAttachment] = useState(quotation?.attachment ?? "-");
   const [subject, setSubject] = useState(quotation?.subject ?? "Surat Penawaran");
   const [recipientName, setRecipientName] = useState(quotation?.recipientName ?? "");
@@ -165,10 +174,9 @@ function QuotationDialogForm({ clients, projects, quotation, onSelesai }: { clie
       // Alamat penerima = alamat klien (diisi pas klien dipilih), bukan alamat kantor sendiri.
       setRecipientAddress((current) => current || "Di tempat");
       setIntroduction(`Perkenalkan kami ${settings.companyName ?? "PT. Manggala Utama Indonesia"} adalah perusahaan berfokus pada bidang Teknologi Informasi, Pembuatan/Pengembangan Software, serta infrastruktur TI.`);
-      setTerms(`Harga belum termasuk PPN ${settings.defaultTaxPercent ?? 11}%\nPenawaran berlaku selama ${settings.quotationValidityDays ?? 7} hari\nPembayaran ${(settings.defaultPaymentMethod ?? "CBD") === "Term" ? "sesuai termin tagihan" : "CBD (sebelum barang dikirim)"}`);
-      const nextValidUntil = new Date();
-      nextValidUntil.setDate(nextValidUntil.getDate() + Number(settings.quotationValidityDays ?? 7));
-      setValidUntil(nextValidUntil.toISOString().slice(0, 10));
+      const hariBawaan = rapikanMasaBerlaku(settings.quotationValidityDays ?? 7) > 7 ? MASA_BERLAKU_MAKS : 7;
+      setMasaBerlaku(hariBawaan);
+      setTerms(`Harga belum termasuk PPN ${settings.defaultTaxPercent ?? 11}%\nPenawaran berlaku selama ${hariBawaan} hari\nPembayaran ${(settings.defaultPaymentMethod ?? "CBD") === "Term" ? "sesuai termin tagihan" : "CBD (sebelum barang dikirim)"}`);
     }).catch(() => null);
     return () => { active = false; };
   }, [open, quotation]);
@@ -212,7 +220,14 @@ function QuotationDialogForm({ clients, projects, quotation, onSelesai }: { clie
             <div className="grid gap-2"><Label>Proyek (opsional)</Label><Select value={projectId} onValueChange={(value) => setProjectId(value ?? "none")}><SelectTrigger className="w-full"><TriggerLabel text={selectedProjectName} placeholder="Pilih proyek" /></SelectTrigger><SelectContent><SelectItem value="none">Tanpa proyek</SelectItem>{filteredProjects.map((project) => <SelectItem key={project.id} value={String(project.id)}>{project.name}{project.clientName ? ` — ${project.clientName}` : ""}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-2"><Label>Cara bayar</Label><Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value ?? "CBD")}><SelectTrigger className="w-full"><TriggerLabel text={LABEL_BAYAR[paymentMethod] ?? paymentMethod} placeholder="Pilih opsi" /></SelectTrigger><SelectContent><SelectItem value="CBD">{LABEL_BAYAR.CBD}</SelectItem><SelectItem value="Term">{LABEL_BAYAR.Term}</SelectItem></SelectContent></Select></div>
             <div className="grid gap-2"><Label>Status</Label><Select value={status} onValueChange={(value) => setStatus(value ?? "Draft")}><SelectTrigger className="w-full"><TriggerLabel text={labelStatus(status)} placeholder="Pilih opsi" /></SelectTrigger><SelectContent><SelectItem value="Draft">{labelStatus("Draft")}</SelectItem><SelectItem value="Sent">{labelStatus("Sent")}</SelectItem><SelectItem value="Accepted">{labelStatus("Accepted")}</SelectItem><SelectItem value="Rejected">{labelStatus("Rejected")}</SelectItem></SelectContent></Select></div>
-            <div className="grid gap-2"><Label>Berlaku sampai</Label><Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} /></div>
+            <div className="grid gap-2">
+              <Label>Masa berlaku</Label>
+              <Select value={String(masaBerlaku)} onValueChange={(value) => { const hari = rapikanMasaBerlaku(value); setMasaBerlaku(hari); setTerms((t) => gantiHariDiSyarat(t, hari)); }}>
+                <SelectTrigger className="w-full"><TriggerLabel text={`${masaBerlaku} hari`} placeholder="Pilih masa berlaku" /></SelectTrigger>
+                <SelectContent>{PILIHAN_MASA_BERLAKU.map((hari) => <SelectItem key={hari} value={String(hari)}>{hari} hari</SelectItem>)}</SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Berlaku sampai {new Date(`${validUntil}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })} (maks {MASA_BERLAKU_MAKS} hari)</p>
+            </div>
             <div className="grid gap-2"><Label>Pajak (%)</Label><Input type="number" min="0" step="0.01" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} placeholder="11" /></div>
           </div>
 
