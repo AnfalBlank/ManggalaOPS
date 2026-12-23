@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { getDeliveryOrders } from "@/lib/data-delivery";
 import { isiNomorKosong } from "@/lib/nomor-dokumen";
+import { cekSuratJalanTagihan } from "@/lib/cegah-dobel";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -63,6 +64,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         signatoryTitle: nullableTrim(body.signatoryTitle, 200),
         status: trimString(body.status, 50) || "Draft",
       }).where(eq(deliveryOrders.id, deliveryId));
+
+      // Ganti/isi tagihan: 1 tagihan tetap cuma boleh punya 1 surat jalan aktif.
+      if (body.invoiceId) await cekSuratJalanTagihan(tx, ensurePositiveInt(body.invoiceId, "invoiceId"));
 
       if (dariPo) {
         for (const [i, b] of barisLama.entries()) {

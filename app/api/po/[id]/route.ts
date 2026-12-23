@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import { clientPoItems, clientPos, deliveryOrders, invoices, supplierPos } from "@/db/schema";
+import { clientPoItems, clientPos, deliveryOrders, expenses, invoices, supplierPos } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
@@ -59,12 +59,13 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     const { user } = await requireRole(["admin"]);
     const { id } = await params;
     const poId = ensurePositiveInt(id, "id");
-    const [sj, inv, sup] = await Promise.all([
+    const [sj, inv, sup, belanja] = await Promise.all([
       db.query.deliveryOrders.findFirst({ where: eq(deliveryOrders.clientPoId, poId) }),
       db.query.invoices.findFirst({ where: eq(invoices.clientPoId, poId) }),
       db.query.supplierPos.findFirst({ where: eq(supplierPos.clientPoId, poId) }),
+      db.query.expenses.findFirst({ where: eq(expenses.clientPoId, poId) }),
     ]);
-    ensure(!sj && !inv && !sup, "PO ini udah punya surat jalan, tagihan, atau PO supplier. Gak bisa dihapus, tutup aja.");
+    ensure(!sj && !inv && !sup && !belanja, "PO ini udah punya surat jalan, tagihan, PO supplier, atau belanja. Gak bisa dihapus, tutup aja.");
     await db.transaction(async (tx) => {
       await tx.delete(clientPoItems).where(eq(clientPoItems.clientPoId, poId));
       await tx.delete(clientPos).where(eq(clientPos.id, poId));

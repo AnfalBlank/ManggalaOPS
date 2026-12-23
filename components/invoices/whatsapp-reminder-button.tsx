@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, MessageCircle } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifikasi";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";

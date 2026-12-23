@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 import { DetailDialog, formatCurrency, formatDateSafe } from "@/components/forms/entity-detail-dialogs";
 import { InvoiceDialog } from "@/components/forms/invoice-dialogs";
@@ -123,6 +123,7 @@ export function PaymentRowActions({ row, clients, invoices, paymentAccounts = []
             <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
             <Button disabled={menyimpan} onClick={async () => {
               if (menyimpan) return;
+              if (!(await tanyaSimpan("Simpan perubahan pembayaran?", "Jurnal pembayaran ikut diperbarui."))) return;
               setMenyimpan(true);
               try {
                 await requestJson(`/api/payments/${row.id}`, "PATCH", { clientId, invoiceId, amount, paymentMethod, paymentAccountCode, referenceCode });

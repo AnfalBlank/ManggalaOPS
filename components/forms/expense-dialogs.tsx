@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Loader2, Plus, ShoppingCart } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 import { DetailDialog, formatCurrency, formatDateSafe } from "@/components/forms/entity-detail-dialogs";
+import { useKirimSekali } from "@/components/forms/form-segar";
 import { RupiahInput } from "@/components/forms/rupiah-input";
 import { UnggahNota } from "@/components/forms/unggah-nota";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,8 @@ type PaymentAccount = { code: string; name: string; balance: number };
 type ProjectOption = { id: number; name: string; clientName?: string };
 export type PoPilihan = { id: number; poNumber: string; clientName: string; projectId: number | null };
 export type PoSupplierPilihan = { id: number; code: string; clientPoId: number; supplierName: string };
+export type SupplierNama = { id: number; name: string };
+export type BarangPoBelanja = { id: number; description: string; qty: number; unit: string; dibeli: number };
 type Expense = {
   id: number;
   date: string | Date;
@@ -40,6 +43,7 @@ type Expense = {
   clientPoId?: number | null;
   supplierPoId?: number | null;
   receiptUrl?: string | null;
+  supplierName?: string | null;
 };
 
 class PerluKonfirmasi extends Error {}
@@ -81,6 +85,8 @@ type Isi = {
   clientPoId: string;
   supplierPoId: string;
   receiptUrl: string;
+  supplierName: string;
+  barang: Record<number, string>;
 };
 
 function isiAwal(expense: Expense | null, paymentAccounts: PaymentAccount[], bawaan?: Partial<Isi>): Isi {
@@ -99,6 +105,8 @@ function isiAwal(expense: Expense | null, paymentAccounts: PaymentAccount[], baw
       clientPoId: "none",
       supplierPoId: "none",
       receiptUrl: "",
+      supplierName: "",
+      barang: {},
       ...bawaan,
     };
   }
@@ -117,6 +125,8 @@ function isiAwal(expense: Expense | null, paymentAccounts: PaymentAccount[], baw
     clientPoId: expense.clientPoId ? String(expense.clientPoId) : "none",
     supplierPoId: expense.supplierPoId ? String(expense.supplierPoId) : "none",
     receiptUrl: expense.receiptUrl ?? "",
+    supplierName: expense.supplierName ?? "",
+    barang: {},
   };
 }
 
@@ -124,7 +134,7 @@ function kategoriAkhir(isi: Isi) {
   return isi.category === "__custom" ? isi.customCategory.trim() : isi.category;
 }
 
-function dataKirim(isi: Isi, konfirmasiDobel: boolean) {
+function dataKirim(isi: Isi, konfirmasiDobel: boolean, kirimBarang = false) {
   return {
     date: isi.date,
     category: kategoriAkhir(isi),
@@ -138,6 +148,8 @@ function dataKirim(isi: Isi, konfirmasiDobel: boolean) {
     clientPoId: isi.clientPoId === "none" ? null : isi.clientPoId,
     supplierPoId: isi.supplierPoId === "none" ? null : isi.supplierPoId,
     receiptUrl: isi.receiptUrl || null,
+    supplierName: isi.supplierName.trim(),
+    ...(kirimBarang ? { barang: Object.entries(isi.barang).map(([id, qty]) => ({ clientPoItemId: Number(id), qty: Number(qty) || 0 })).filter((b) => b.qty > 0) } : {}),
     konfirmasiDobel,
   };
 }
@@ -155,6 +167,8 @@ function FormPengeluaran({
   poKlien,
   poSupplier,
   kunciPo,
+  suppliers = [],
+  barangPo,
 }: {
   isi: Isi;
   ubah: (patch: Partial<Isi>) => void;
@@ -163,6 +177,8 @@ function FormPengeluaran({
   poKlien: PoPilihan[];
   poSupplier: PoSupplierPilihan[];
   kunciPo?: { poNumber: string; clientName: string; projectName: string | null };
+  suppliers?: SupplierNama[];
+  barangPo?: BarangPoBelanja[];
 }) {
   const computedTax = computeExpenseTax(parseMoneyInput(isi.amount), isi.taxMode, Number(isi.taxPercent) || 0);
   const saldo = paymentAccounts.find((account) => account.code === isi.paymentAccountCode)?.balance ?? 0;
@@ -179,9 +195,9 @@ function FormPengeluaran({
   const pakaiPo = isi.clientPoId !== "none";
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 sm:grid-cols-2">
       {kunciPo ? (
-        <div className="rounded-lg border bg-slate-50 p-3 text-sm">
+        <div className="rounded-lg border bg-slate-50 p-3 text-sm sm:col-span-2">
           <p>
             PO klien: <span className="font-semibold">{kunciPo.poNumber}</span> · {kunciPo.clientName}
           </p>
@@ -232,7 +248,7 @@ function FormPengeluaran({
         </>
       )}
       {pakaiPo ? (
-        <div className="grid gap-2">
+        <div className="grid gap-2 sm:col-span-2">
           <Label>PO supplier (boleh kosong)</Label>
           <Select value={isi.supplierPoId} onValueChange={(value) => ubah({ supplierPoId: value ?? "none" })}>
             <SelectTrigger className="w-full">
@@ -250,21 +266,64 @@ function FormPengeluaran({
           {supplierPilihan.length === 0 ? <p className="text-xs text-muted-foreground">PO ini belum punya PO supplier.</p> : null}
         </div>
       ) : null}
+      <div className="grid gap-2 sm:col-span-2">
+        <Label>Beli di (supplier / toko, boleh kosong)</Label>
+        <Input value={isi.supplierName} onChange={(e) => ubah({ supplierName: e.target.value })} list="daftar-supplier-belanja" placeholder="Contoh: Toko Sinar Jaya, Tokopedia - Toko X" />
+        <datalist id="daftar-supplier-belanja">
+          {suppliers.map((s) => (
+            <option key={s.id} value={s.name} />
+          ))}
+        </datalist>
+        {isi.supplierName.trim() && !suppliers.some((s) => s.name.trim().toLowerCase() === isi.supplierName.trim().toLowerCase()) ? (
+          <p className="text-xs text-muted-foreground">Nama baru, otomatis masuk daftar supplier.</p>
+        ) : null}
+      </div>
+      {barangPo && barangPo.length > 0 && isi.supplierPoId === "none" ? (
+        <div className="grid gap-2 sm:col-span-2">
+          <Label>Barang PO yang dibeli di nota ini (boleh kosong)</Label>
+          <div className="divide-y rounded-lg border">
+            {barangPo.map((b) => {
+              const sisa = Math.max(b.qty - b.dibeli, 0);
+              return (
+                <div key={b.id} className="flex items-center justify-between gap-3 p-2.5">
+                  <div className="min-w-0">
+                    <p className="line-clamp-2 text-sm font-medium whitespace-pre-line">{b.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {sisa === 0 ? "Udah dibeli semua" : `Belum dibeli ${sisa} dari ${b.qty} ${b.unit}`}
+                    </p>
+                  </div>
+                  <Input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    aria-label={`Jumlah dibeli: ${b.description}`}
+                    className="w-20 shrink-0"
+                    placeholder="0"
+                    value={isi.barang[b.id] ?? ""}
+                    onChange={(e) => ubah({ barang: { ...isi.barang, [b.id]: e.target.value } })}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">Isi jumlahnya biar ketahuan barang mana yang belum dibeli. Belanja lewat PO supplier gak perlu diisi di sini.</p>
+        </div>
+      ) : null}
       <div className="grid gap-2"><Label>Tanggal</Label><Input type="date" value={isi.date} onChange={(e) => ubah({ date: e.target.value })} /></div>
       <div className="grid gap-2"><Label>Kategori</Label><Select value={kategoriTerpilih} onValueChange={(value) => ubah({ category: value ?? "Operational" })}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih kategori">{(value: string) => labelKategoriPilihan(value)}</SelectValue></SelectTrigger><SelectContent>{expenseCategoryOptions.map((item) => <SelectItem key={item} value={item}>{labelKategori(item)}</SelectItem>)}<SelectItem value="__custom">Lainnya (tulis sendiri)...</SelectItem></SelectContent></Select></div>
-      {kategoriTerpilih === "__custom" ? <div className="grid gap-2"><Label>Kategori baru</Label><Input value={isi.customCategory} onChange={(e) => ubah({ customCategory: e.target.value })} placeholder="Contoh: Legal / Perizinan" /></div> : null}
-      <div className="grid gap-2"><Label>Keterangan</Label><Input value={isi.description} onChange={(e) => ubah({ description: e.target.value })} placeholder={pakaiPo ? "Contoh: Beli kabel 50 m buat PO ini" : "Contoh: Bensin pengiriman ke klien"} /></div>
+      {kategoriTerpilih === "__custom" ? <div className="grid gap-2 sm:col-span-2"><Label>Kategori baru</Label><Input value={isi.customCategory} onChange={(e) => ubah({ customCategory: e.target.value })} placeholder="Contoh: Legal / Perizinan" /></div> : null}
+      <div className="grid gap-2 sm:col-span-2"><Label>Keterangan</Label><Input value={isi.description} onChange={(e) => ubah({ description: e.target.value })} placeholder={pakaiPo ? "Contoh: Beli kabel 50 m buat PO ini" : "Contoh: Bensin pengiriman ke klien"} /></div>
       <div className="grid gap-2"><Label>Nominal</Label><RupiahInput value={isi.amount} onChange={(v) => ubah({ amount: v })} placeholder="1500000" /></div>
+      <div className="grid gap-2"><Label>Dibayar dari akun</Label><Select value={isi.paymentAccountCode} onValueChange={(value) => ubah({ paymentAccountCode: value ?? "1001" })}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih akun">{(value: string) => labelAkun(paymentAccounts, value)}</SelectValue></SelectTrigger><SelectContent>{paymentAccounts.map((account) => <SelectItem key={account.code} value={account.code}>{account.code} - {account.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="grid gap-2"><Label>PPN</Label><Select value={isi.taxMode} onValueChange={(value) => ubah({ taxMode: normalizeExpenseTaxMode(value) })}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih PPN">{(value: string) => LABEL_MODE_PPN[value] ?? value}</SelectValue></SelectTrigger><SelectContent><SelectItem value="none">Tanpa PPN</SelectItem><SelectItem value="exclude">Belum termasuk PPN (ditambah)</SelectItem><SelectItem value="include">Sudah termasuk PPN</SelectItem></SelectContent></Select></div>
       <div className="grid gap-2"><Label>Persen PPN (%)</Label><Input type="number" min="0" step="0.01" value={isi.taxPercent} onChange={(e) => ubah({ taxPercent: e.target.value })} disabled={isi.taxMode === "none"} /></div>
-      <div className="grid gap-2"><Label>Dibayar dari akun</Label><Select value={isi.paymentAccountCode} onValueChange={(value) => ubah({ paymentAccountCode: value ?? "1001" })}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih akun">{(value: string) => labelAkun(paymentAccounts, value)}</SelectValue></SelectTrigger><SelectContent>{paymentAccounts.map((account) => <SelectItem key={account.code} value={account.code}>{account.code} - {account.name}</SelectItem>)}</SelectContent></Select></div>
-      <div className="rounded-lg border bg-muted/30 p-3 text-sm space-y-1">
+      <div className="grid gap-1 rounded-lg border bg-muted/30 p-3 text-sm sm:col-span-2 sm:grid-cols-2">
         <div>DPP (sebelum PPN): <span className="font-semibold">Rp {formatMoneyInput(computedTax.baseAmount)}</span></div>
         <div>PPN masukan: <span className="font-semibold">Rp {formatMoneyInput(computedTax.taxAmount)}</span></div>
         <div>Total pengeluaran: <span className="font-semibold">Rp {formatMoneyInput(computedTax.totalAmount)}</span></div>
         <div>Saldo akun sekarang: <span className="font-semibold">{formatCurrency(saldo)}</span></div>
       </div>
-      <div className="grid gap-2">
+      <div className="grid gap-2 sm:col-span-2">
         <Label>
           Nota (foto / PDF){pakaiPo ? <span className="text-rose-600"> *</span> : " (boleh kosong)"}
         </Label>
@@ -277,21 +336,19 @@ function FormPengeluaran({
 
 // Tombol simpan + peringatan dobel ("Tetap simpan"). Tombol mati selama nyimpen biar gak keklik 2x.
 function useSimpan(simpan: (konfirmasiDobel: boolean) => Promise<void>) {
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim } = useKirimSekali();
   const [dobel, setDobel] = useState<string | null>(null);
-  const jalan = async (konfirmasiDobel: boolean) => {
-    if (loading) return;
+  const jalan = (konfirmasiDobel: boolean) => kirim(async () => {
+    // "Tetap simpan" (konfirmasiDobel) berarti pengguna sudah memastikan; gak perlu ditanya lagi.
+    if (!konfirmasiDobel && !(await tanyaSimpan("Simpan pengeluaran?", "Pengeluaran dicatat dan masuk ke jurnal."))) return;
     try {
-      setLoading(true);
       await simpan(konfirmasiDobel);
       setDobel(null);
     } catch (error) {
       if (error instanceof PerluKonfirmasi) setDobel(error.message);
       else toast.error(error instanceof Error ? error.message : "Gagal menyimpan");
-    } finally {
-      setLoading(false);
     }
-  };
+  });
   return { loading, dobel, setDobel, jalan };
 }
 
@@ -309,9 +366,10 @@ type DialogProps = {
   projects?: ProjectOption[];
   poKlien?: PoPilihan[];
   poSupplier?: PoSupplierPilihan[];
+  suppliers?: SupplierNama[];
 };
 
-export function CreateExpenseDialog({ paymentAccounts = [], projects = [], poKlien = [], poSupplier = [] }: DialogProps) {
+export function CreateExpenseDialog({ paymentAccounts = [], projects = [], poKlien = [], poSupplier = [], suppliers = [] }: DialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isi, setIsi] = useState<Isi>(() => isiAwal(null, paymentAccounts));
@@ -327,12 +385,12 @@ export function CreateExpenseDialog({ paymentAccounts = [], projects = [], poKli
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setDobel(null); }}>
       <DialogTrigger render={<Button className="bg-primary hover:bg-primary/90 text-white rounded-lg px-4 gap-2"><Plus className="size-4" /> Catat pengeluaran</Button>} />
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Catat pengeluaran</DialogTitle>
           <DialogDescription>Catat biaya baru, pilih dibayar dari akun mana, dan hubungkan ke PO atau proyek kalau ada.</DialogDescription>
         </DialogHeader>
-        <FormPengeluaran isi={isi} ubah={(p) => { ubah(p); setDobel(null); }} paymentAccounts={paymentAccounts} projects={projects} poKlien={poKlien} poSupplier={poSupplier} />
+        <FormPengeluaran isi={isi} ubah={(p) => { ubah(p); setDobel(null); }} paymentAccounts={paymentAccounts} projects={projects} poKlien={poKlien} poSupplier={poSupplier} suppliers={suppliers} />
         {dobel ? <PeringatanDobel pesan={dobel} loading={loading} onLanjut={() => jalan(true)} /> : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
@@ -348,10 +406,14 @@ export function CatatBelanjaDialog({
   po,
   poSupplier = [],
   paymentAccounts = [],
+  suppliers = [],
+  barangPo = [],
 }: {
   po: { id: number; poNumber: string; clientName: string; projectId: number | null; projectName: string | null };
   poSupplier?: PoSupplierPilihan[];
   paymentAccounts?: PaymentAccount[];
+  suppliers?: SupplierNama[];
+  barangPo?: BarangPoBelanja[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -359,7 +421,7 @@ export function CatatBelanjaDialog({
   const [isi, setIsi] = useState<Isi>(() => isiAwal(null, paymentAccounts, bawaan));
   const ubah = (patch: Partial<Isi>) => setIsi((lama) => ({ ...lama, ...patch }));
   const { loading, dobel, setDobel, jalan } = useSimpan(async (konfirmasiDobel) => {
-    await send("/api/expenses", "POST", dataKirim(isi, konfirmasiDobel));
+    await send("/api/expenses", "POST", dataKirim(isi, konfirmasiDobel, true));
     toast.success("Belanja dicatat");
     setOpen(false);
     setIsi(isiAwal(null, paymentAccounts, bawaan));
@@ -369,7 +431,7 @@ export function CatatBelanjaDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setDobel(null); }}>
       <DialogTrigger render={<Button className="gap-2"><ShoppingCart className="size-4" /> Catat belanja</Button>} />
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Catat belanja PO {po.poNumber}</DialogTitle>
           <DialogDescription>Biaya buat PO ini. Masuk ke pengeluaran & jurnal, dan dihitung di untung/rugi PO.</DialogDescription>
@@ -382,6 +444,8 @@ export function CatatBelanjaDialog({
           poKlien={[{ id: po.id, poNumber: po.poNumber, clientName: po.clientName, projectId: po.projectId }]}
           poSupplier={poSupplier}
           kunciPo={{ poNumber: po.poNumber, clientName: po.clientName, projectName: po.projectName }}
+          suppliers={suppliers}
+          barangPo={barangPo}
         />
         {dobel ? <PeringatanDobel pesan={dobel} loading={loading} onLanjut={() => jalan(true)} /> : null}
         <DialogFooter>
@@ -401,7 +465,7 @@ export function LihatNota({ url, kode }: { url: string; kode: string }) {
   );
 }
 
-export function ExpenseRowActions({ expense, paymentAccounts = [], projects = [], poKlien = [], poSupplier = [] }: { expense: Expense } & DialogProps) {
+export function ExpenseRowActions({ expense, paymentAccounts = [], projects = [], poKlien = [], poSupplier = [], suppliers = [] }: { expense: Expense } & DialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isi, setIsi] = useState<Isi>(() => isiAwal(expense, paymentAccounts));
@@ -434,6 +498,7 @@ export function ExpenseRowActions({ expense, paymentAccounts = [], projects = []
           { label: "Status", value: labelStatus(expense.status) },
           { label: "PO klien", value: poTerpilih ? `PO ${poTerpilih.poNumber} — ${poTerpilih.clientName}` : "-" },
           { label: "PO supplier", value: supTerpilih ? `${supTerpilih.code} — ${supTerpilih.supplierName}` : "-" },
+          { label: "Beli di", value: expense.supplierName ?? "-" },
           { label: "Proyek", value: selectedProject?.name ?? "-" },
           { label: "Dibayar dari akun", value: selectedAccount ? `${selectedAccount.code} - ${selectedAccount.name}` : (expense.paymentAccountCode ?? "-") },
           { label: "Nota", value: expense.receiptUrl ? <LihatNota url={expense.receiptUrl} kode={kode} /> : "Belum ada" },
@@ -453,12 +518,12 @@ export function ExpenseRowActions({ expense, paymentAccounts = [], projects = []
         }}
       />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Ubah pengeluaran</DialogTitle>
             <DialogDescription>Perubahan otomatis ikut ke jurnal akuntansi.</DialogDescription>
           </DialogHeader>
-          <FormPengeluaran isi={isi} ubah={(p) => { ubah(p); setDobel(null); }} paymentAccounts={paymentAccounts} projects={projects} poKlien={poKlien} poSupplier={poSupplier} />
+          <FormPengeluaran isi={isi} ubah={(p) => { ubah(p); setDobel(null); }} paymentAccounts={paymentAccounts} projects={projects} poKlien={poKlien} poSupplier={poSupplier} suppliers={suppliers} />
           {dobel ? <PeringatanDobel pesan={dobel} loading={loading} onLanjut={() => jalan(true)} /> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>

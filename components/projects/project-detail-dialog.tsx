@@ -191,7 +191,7 @@ export function ProjectDetailDialog({ projectId }: { projectId: number }) {
                         <TableCell>{exp.code}</TableCell>
                         <TableCell>{fmtDate(exp.date)}</TableCell>
                         <TableCell>{labelKategori(exp.category)}</TableCell>
-                        <TableCell className="max-w-[300px] truncate max-md:max-w-none" title={exp.description}>{exp.description}</TableCell>
+                        <TableCell className="max-w-[300px] truncate max-xl:max-w-none" title={exp.description}>{exp.description}</TableCell>
                         <TableCell className="text-right">{formatCurrency(exp.amount)}</TableCell>
                       </TableRow>
                     ))}

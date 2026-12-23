@@ -2,12 +2,11 @@
 
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LABEL_JABATAN } from "@/lib/label-status";
 import { NotificationsMenu } from "@/components/layout/notifications-menu";
 import { ProfileMenu } from "@/components/layout/profile-menu";
-import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 const roleLabels = LABEL_JABATAN;
@@ -38,7 +37,7 @@ const SEARCH_TARGETS = [
   { keyword: "kwitansi", path: "/payments" },
   { keyword: "po klien", path: "/po" },
   { keyword: "purchase order", path: "/po" },
-  { keyword: "supplier", path: "/po" },
+  { keyword: "supplier", path: "/suppliers" },
   { keyword: "surat jalan", path: "/delivery-orders" },
   { keyword: "delivery", path: "/delivery-orders" },
   { keyword: "expense", path: "/finance" },
@@ -53,6 +52,21 @@ const SEARCH_TARGETS = [
 export function Topbar({ user }: { user?: { name: string; email: string; role: string; avatarUrl?: string } }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const kotakCari = useRef<HTMLInputElement>(null);
+  const [hariIni, setHariIni] = useState("");
+
+  useEffect(() => {
+    setHariIni(new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+    // Ctrl+K / Cmd+K langsung ke kotak cari.
+    const tekan = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        kotakCari.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", tekan);
+    return () => window.removeEventListener("keydown", tekan);
+  }, []);
 
   const handleSearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -75,30 +89,33 @@ export function Topbar({ user }: { user?: { name: string; email: string; role: s
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full flex items-center h-16 px-4 border-b bg-white/95 backdrop-blur shrink-0 overflow-x-hidden">
-      <div className="flex items-center gap-2 min-w-0">
-        <SidebarTrigger className="md:hidden" />
-        <div className="w-1 h-4 bg-border mx-2 hidden sm:block" />
-        <form onSubmit={handleSearch} className="hidden lg:flex items-center text-sm text-muted-foreground font-medium w-72 min-w-0">
-          <Search className="size-4 mr-2" />
-          <Input
+    <header className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center gap-2 overflow-x-hidden border-b bg-background/85 px-3 backdrop-blur md:px-4">
+      <SidebarTrigger className="text-muted-foreground hover:text-foreground" title="Buka/tutup menu (Ctrl+B)" />
+      <div className="mx-1 hidden h-5 w-px bg-border sm:block" />
+      <form onSubmit={handleSearch} role="search" className="hidden min-w-0 flex-1 lg:flex lg:max-w-md">
+        <label className="flex h-9 w-full items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground shadow-[0_1px_2px_rgb(16_26_51/0.04)] transition-colors focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10">
+          <Search className="size-4 shrink-0" />
+          <input
+            ref={kotakCari}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari klien, tagihan, proyek..."
-            className="border-none shadow-none focus-visible:ring-0 h-8 px-0 text-sm placeholder:text-muted-foreground/70"
+            aria-label="Cari"
+            className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/80"
           />
-        </form>
-      </div>
+          <kbd className="hidden shrink-0 rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground xl:inline">Ctrl K</kbd>
+        </label>
+      </form>
 
-      <div className="ml-auto flex items-center gap-3 md:gap-4">
+      <div className="ml-auto flex items-center gap-2 md:gap-3">
+        <span className="hidden text-sm text-muted-foreground xl:inline">{hariIni}</span>
+        <NotificationsMenu />
         {user ? (
-          <div className="hidden md:block text-right">
-            <div className="text-sm font-semibold">{user.name}</div>
+          <div className="hidden text-right md:block">
+            <div className="text-sm font-semibold leading-tight">{user.name}</div>
             <div className="text-xs text-muted-foreground">{roleLabels[user.role] ?? user.role}</div>
           </div>
         ) : null}
-
-        <NotificationsMenu />
         <ProfileMenu user={user} />
       </div>
     </header>

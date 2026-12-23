@@ -7,7 +7,7 @@ import { ensure, ensurePositiveInt, toErrorResponse, trimString } from "@/lib/ap
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { computeExpenseTax, normalizeExpenseTaxMode, normalizeExpenseTaxPercent } from "@/lib/expense-tax";
-import { BelanjaDobelError, bacaTautanBelanja, cekBelanjaDobel } from "@/lib/belanja";
+import { BelanjaDobelError, bacaBarangBelanja, bacaTautanBelanja, cekBelanjaDobel, hapusBarangBelanja, simpanBarangBelanja } from "@/lib/belanja";
 import { deleteExpenseJournal, upsertExpenseJournal } from "@/lib/expense-journal";
 import { parseMoneyInput } from "@/lib/money";
 import { getAccountMapping } from "@/lib/account-mapping";
@@ -45,7 +45,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     ensure(category.length > 0, "Kategori pengeluaran wajib diisi");
     const description = trimString(body.description, 500);
     ensure(description.length > 0, "Keterangan pengeluaran wajib diisi");
+    const lama = await db.query.expenses.findFirst({ where: eq(expenses.id, expenseId) });
+    ensure(lama, "Pengeluaran tidak ditemukan");
     const tautan = await bacaTautanBelanja(body);
+    // Pindah PO klien tanpa ngirim daftar barang: daftar barang lama gak berlaku lagi.
+    const barang = (await bacaBarangBelanja(body, tautan)) ?? (lama.clientPoId !== tautan.clientPoId ? [] : undefined);
     const date = body.date ? new Date(body.date) : new Date();
     ensure(!Number.isNaN(date.getTime()), "Tanggal gak valid");
     await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, kecualiId: expenseId, konfirmasi: body.konfirmasiDobel === true });
@@ -66,8 +70,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       clientPoId: tautan.clientPoId,
       supplierPoId: tautan.supplierPoId,
       receiptUrl: tautan.receiptUrl,
+      supplierId: tautan.supplierId ?? (body.supplierName === undefined ? lama.supplierId : null),
       paymentAccountCode,
     }).where(eq(expenses.id, expenseId));
+    await simpanBarangBelanja(expenseId, barang);
 
     await upsertExpenseJournal(expenseId);
     await audit({ userId: user.id, action: "expense.update", entity: "expense", entityId: expenseId });
@@ -85,6 +91,7 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params;
     const expenseId = ensurePositiveInt(id, "expense id");
     await deleteExpenseJournal(expenseId);
+    await hapusBarangBelanja(expenseId);
     await db.delete(expenses).where(eq(expenses.id, expenseId));
     await audit({ userId: user.id, action: "expense.delete", entity: "expense", entityId: expenseId });
     const data = await db.select().from(expenses).orderBy(desc(expenses.id));

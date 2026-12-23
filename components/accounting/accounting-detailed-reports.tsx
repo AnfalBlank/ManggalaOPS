@@ -30,9 +30,9 @@ export function AccountingDetailedReports({ accounts }: { accounts: AccountRow[]
   );
 
   return (
-    <div className="space-y-6 mb-8">
+    <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold tracking-tight text-foreground mb-3">Laporan Detail</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground mb-3">Laporan Detail</h2>
         <p className="text-sm text-muted-foreground">Neraca, laba rugi, dan arus kas berbasis grouping akun dari jurnal.</p>
       </div>
       <div className="grid md:grid-cols-2 gap-4">

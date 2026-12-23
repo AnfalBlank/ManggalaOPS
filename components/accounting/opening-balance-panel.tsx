@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 import { RupiahInput } from "@/components/forms/rupiah-input";
 import { Button } from "@/components/ui/button";
@@ -27,11 +27,11 @@ export function OpeningBalancePanel({ initial, mapping }: { initial?: { cashOnHa
 
   if (hidden) {
     return (
-      <Card className="mb-8">
+      <Card>
         <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">Saldo awal sudah diisi</h2>
-            <p className="text-sm text-muted-foreground mt-1">Saldo awal sudah tersimpan. Klik "Buka lagi" kalau mau diubah.</p>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">Saldo awal sudah diisi</h2>
+            <p className="text-sm text-muted-foreground mt-1">Saldo awal sudah tersimpan. Klik &ldquo;Buka lagi&rdquo; kalau mau diubah.</p>
           </div>
           <Button variant="outline" onClick={() => setHidden(false)}>Buka lagi</Button>
         </CardContent>
@@ -40,10 +40,10 @@ export function OpeningBalancePanel({ initial, mapping }: { initial?: { cashOnHa
   }
 
   return (
-    <Card className="mb-8">
+    <Card>
       <CardContent className="p-6 space-y-5">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Isi saldo awal</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Isi saldo awal</h2>
           <p className="text-sm text-muted-foreground mt-1">Isi saldo awal tiap akun. Kode akun ikut pengaturan akun di Setelan.</p>
           <div className="mt-2 text-xs text-muted-foreground space-y-1">
             <div>Kas → {mapping.cash}</div>
@@ -74,6 +74,7 @@ export function OpeningBalancePanel({ initial, mapping }: { initial?: { cashOnHa
         </div>
         <div className="flex gap-2">
           <Button disabled={saving || !balanced} onClick={async () => {
+            if (!(await tanyaSimpan("Simpan saldo awal?", "Saldo awal dicatat sebagai jurnal pembukaan."))) return;
             try {
               setSaving(true);
               const response = await fetch('/api/accounting/opening-balance', {
@@ -88,7 +89,7 @@ export function OpeningBalancePanel({ initial, mapping }: { initial?: { cashOnHa
               }
               toast.success('Saldo awal tersimpan');
               setHidden(true);
-              window.location.reload();
+              setTimeout(() => window.location.reload(), 1500);
             } finally {
               setSaving(false);
             }

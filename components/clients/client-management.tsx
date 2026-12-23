@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 import { TableFilterBar } from "@/components/filters/table-filter-bar";
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,7 @@ function ClientDialog({ client }: { client?: ClientRow }) {
           <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
           <Button onClick={async () => {
             if (menyimpan) return;
+            if (!(await tanyaSimpan(client ? "Simpan perubahan klien?" : "Tambah klien baru?"))) return;
             setMenyimpan(true);
             try {
               const payload = { name, contactPerson, additionalPic, phone, email, npwp, address, notes };

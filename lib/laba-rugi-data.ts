@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import { clientPos, clients, expenses, invoices, payments, projects, quotations } from "@/db/schema";
+import { clientPos, clients, expenses, invoices, payments, projects, quotations, suppliers } from "@/db/schema";
 import { formatDocumentNumber } from "@/lib/format";
 import type { DataLaba } from "@/lib/laba-rugi";
 import { namaProyek } from "@/lib/label-status";
@@ -39,8 +39,9 @@ export async function getDataLaba(): Promise<DataLaba> {
 // Daftar belanja (pengeluaran) yang nyambung ke 1 PO klien.
 export async function getBelanjaPo(clientPoId: number) {
   const rows = await db
-    .select({ id: expenses.id, date: expenses.date, category: expenses.category, description: expenses.description, amount: expenses.amount, base: expenses.baseAmount, supplierPoId: expenses.supplierPoId, receiptUrl: expenses.receiptUrl, status: expenses.status })
+    .select({ id: expenses.id, date: expenses.date, category: expenses.category, description: expenses.description, amount: expenses.amount, base: expenses.baseAmount, supplierPoId: expenses.supplierPoId, receiptUrl: expenses.receiptUrl, status: expenses.status, supplierName: suppliers.name })
     .from(expenses)
+    .leftJoin(suppliers, eq(expenses.supplierId, suppliers.id))
     .where(eq(expenses.clientPoId, clientPoId))
     .orderBy(desc(expenses.date), desc(expenses.id));
   return rows.map((r) => ({ ...r, code: formatDocumentNumber("EXP", r.id), date: iso(r.date) }));

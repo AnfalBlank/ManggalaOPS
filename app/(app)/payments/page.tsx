@@ -3,38 +3,35 @@ import { Banknote, ShieldCheck } from "lucide-react";
 import { ClickableStatCard } from "@/components/cards/clickable-stat-card";
 import { RecordPaymentDialog } from "@/components/forms/crud-dialogs";
 import { PageWrapper } from "@/components/layout/page-wrapper";
+import { PageHeader } from "@/components/layout/page-header";
 import { FilterablePaymentsTable } from "@/components/tables/filterable-lists";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, ErrorState } from "@/components/ui/state";
-import { getPayments } from "@/lib/data";
+import { getInvoices, getPayments } from "@/lib/data";
 import { formatCurrency } from "@/lib/format";
-import { getClientOptions, getPaymentAccountOptions } from "@/lib/options";
+import { getClientOptions, getInvoiceOptions, getPaymentAccountOptions } from "@/lib/options";
 import { getAppSettings } from "@/lib/settings";
 
 export default async function PaymentsPage({ searchParams }: { searchParams?: Promise<{ q?: string; period?: string; type?: string }> }) {
   try {
     const params = (await searchParams) ?? {};
-    const [payments, clients, settings, invoiceModule, paymentAccounts] = await Promise.all([
+    const [payments, clients, settings, invoiceRows, paymentAccounts, unpaidInvoices] = await Promise.all([
       getPayments(),
       getClientOptions(),
       getAppSettings(),
-      import("@/lib/data"),
+      getInvoices(),
       getPaymentAccountOptions(),
+      // Form catat pembayaran butuh tagihan yang belum lunas + total/terbayar/sisa-nya.
+      getInvoiceOptions(),
     ]);
-    const invoiceRows = await invoiceModule.getInvoices();
+    // Semua tagihan (termasuk yang lunas) tetap dipakai di tabel, buat ubah pembayaran lama.
     const invoices = invoiceRows.map((invoice) => ({ id: invoice.id, code: invoice.code, clientId: invoice.clientId, clientName: invoice.clientName }));
     const totalPayments = payments.length;
     const totalValueReceived = payments.reduce((acc, curr) => acc + curr.amount, 0);
 
     return (
       <PageWrapper>
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">Pembayaran masuk</h1>
-            <p className="text-muted-foreground mt-1">Catat uang yang masuk dari klien dan cetak kwitansinya.</p>
-          </div>
-          <RecordPaymentDialog clients={clients} invoices={invoices} paymentAccounts={paymentAccounts} />
-        </div>
+        <PageHeader title="Pembayaran masuk" description={<>Catat uang yang masuk dari klien dan cetak kwitansinya.</>} actions={<RecordPaymentDialog clients={clients} invoices={unpaidInvoices} paymentAccounts={paymentAccounts} />} />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <ClickableStatCard href="/payments" title="Jumlah pembayaran" value={totalPayments} hint="Lihat semua pembayaran" icon={<Banknote className="size-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
@@ -43,7 +40,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams?: Pr
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-border p-4 md:p-6">
+        <div className="surface p-4 md:p-5">
           {payments.length === 0 ? (
             <EmptyState
               title="Belum ada pembayaran"

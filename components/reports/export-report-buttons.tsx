@@ -1,8 +1,11 @@
 "use client";
 
-import { FileSpreadsheet, FileText } from "lucide-react";
+import { useState } from "react";
+import { FileDown, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
+import { toast } from "@/components/ui/notifikasi";
 
 import { Button } from "@/components/ui/button";
+import type { OpsiLaporanPdf } from "@/lib/laporan-pdf";
 
 type ReportRow = Record<string, string | number | null | undefined>;
 
@@ -23,9 +26,9 @@ function toCsv(rows: ReportRow[]) {
   return [headers.join(","), ...rows.map((row) => headers.map((header) => escape(row[header])).join(","))].join("\n");
 }
 
-function toPlainReport(title: string, rows: ReportRow[]) {
+function toPlainReport(title: string, rows: ReportRow[], filter?: string[]) {
   const headers = rows.length ? Object.keys(rows[0]) : [];
-  const lines = [title, "", `Dibuat: ${new Date().toLocaleString("id-ID")}`, ""];
+  const lines = [title, ...(filter?.length ? [`Filter: ${filter.join(" | ")}`] : []), "", `Dibuat: ${new Date().toLocaleString("id-ID")}`, ""];
   if (!rows.length) return [...lines, "Tidak ada data"].join("\n");
   lines.push(headers.join(" | "));
   lines.push("-".repeat(80));
@@ -33,14 +36,45 @@ function toPlainReport(title: string, rows: ReportRow[]) {
   return lines.join("\n");
 }
 
-export function ExportReportButtons({ title, rows, filenamePrefix }: { title: string; rows: ReportRow[]; filenamePrefix: string }) {
+// Tombol unduh: PDF (utama, ikut periode & filter), CSV, dan teks.
+export function ExportReportButtons({
+  title,
+  rows,
+  filenamePrefix,
+  pdf,
+}: {
+  title: string;
+  rows: ReportRow[];
+  filenamePrefix: string;
+  pdf?: Omit<OpsiLaporanPdf, "rows" | "namaFile">;
+}) {
+  const [membuat, setMembuat] = useState(false);
+
+  const unduhPdf = async () => {
+    if (!pdf) return;
+    setMembuat(true);
+    try {
+      const { unduhLaporanPdf } = await import("@/lib/laporan-pdf");
+      unduhLaporanPdf({ ...pdf, rows, namaFile: filenamePrefix });
+    } catch {
+      toast.error("PDF gagal dibuat, coba lagi.");
+    } finally {
+      setMembuat(false);
+    }
+  };
+
   return (
     <div className="flex flex-wrap items-center gap-2 pt-2">
-      <Button variant="outline" className="flex-1 gap-2 border-slate-200 hover:bg-slate-50 text-slate-600" onClick={() => downloadBlob(`${filenamePrefix}.txt`, toPlainReport(title, rows), "text/plain;charset=utf-8") }>
-        <FileText className="size-4" /> Unduh teks
+      {pdf ? (
+        <Button className="flex-1 gap-2" disabled={membuat} onClick={unduhPdf}>
+          {membuat ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />} Unduh PDF
+        </Button>
+      ) : null}
+      <Button variant="outline" className="flex-1 gap-2" onClick={() => downloadBlob(`${filenamePrefix}.csv`, toCsv(rows), "text/csv;charset=utf-8")}>
+        <FileSpreadsheet className="size-4" /> CSV
       </Button>
-      <Button className="flex-1 gap-2 bg-emerald-600 hover:bg-emerald-700 text-white border-none" onClick={() => downloadBlob(`${filenamePrefix}.csv`, toCsv(rows), "text/csv;charset=utf-8") }>
-        <FileSpreadsheet className="size-4" /> Unduh CSV
+      <Button variant="outline" className="gap-2" onClick={() => downloadBlob(`${filenamePrefix}.txt`, toPlainReport(title, rows, pdf?.filter), "text/plain;charset=utf-8")}>
+        <FileText className="size-4" /> Teks
       </Button>
     </div>
   );

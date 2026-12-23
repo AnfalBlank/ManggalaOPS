@@ -31,6 +31,7 @@ export function FinanceOverview({
   projects = [],
   poKlien = [],
   poSupplier = [],
+  suppliers = [],
   filters,
 }: {
   recentExpenses: ExpenseRow[];
@@ -38,6 +39,7 @@ export function FinanceOverview({
   projects?: ProjectOption[];
   poKlien?: PoPilihan[];
   poSupplier?: PoSupplierPilihan[];
+  suppliers?: { id: number; name: string }[];
   filters?: { initialQuery?: string; initialPeriod?: FilterPeriod; initialType?: string };
 }) {
   const [query, setQuery] = useState(filters?.initialQuery ?? "");
@@ -70,7 +72,7 @@ export function FinanceOverview({
         <h2 className="text-xl font-bold tracking-tight text-foreground">Daftar pengeluaran</h2>
         <p className="text-sm text-muted-foreground">{filteredExpenses.length} pengeluaran · total {formatCurrency(totalTersaring)}</p>
       </div>
-      <div className="bg-white rounded-2xl shadow-sm border border-border p-4 md:p-6 mb-8">
+      <div className="surface p-4 md:p-5 mb-8">
         <TableFilterBar
           value={query}
           onChange={setQuery}
@@ -85,7 +87,7 @@ export function FinanceOverview({
           onCustomRangeChange={setRange}
         />
 
-        <div className="w-full overflow-x-auto pb-4 rounded-xl border mt-4 max-md:border-0 max-md:pb-0">
+        <div className="w-full overflow-x-auto pb-4 rounded-xl border mt-4 max-xl:border-0 max-xl:pb-0">
           <Table className="min-w-[1050px] xl:min-w-0">
             <TableHeader className="bg-muted/50 sticky top-0 z-10 backdrop-blur-sm">
               <TableRow className="hover:bg-transparent">
@@ -94,8 +96,8 @@ export function FinanceOverview({
                 <TableHead className="text-xs uppercase tracking-wider">Kategori</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider">Keterangan</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider">PO / nota</TableHead>
-                <TableHead className="text-right text-xs uppercase tracking-wider">DPP</TableHead>
-                <TableHead className="text-right text-xs uppercase tracking-wider">PPN</TableHead>
+                <TableHead className="hidden min-[1700px]:table-cell text-right text-xs uppercase tracking-wider">DPP</TableHead>
+                <TableHead className="hidden min-[1700px]:table-cell text-right text-xs uppercase tracking-wider">PPN</TableHead>
                 <TableHead className="text-right text-xs uppercase tracking-wider">Total (Rp)</TableHead>
                 <TableHead className="text-xs uppercase tracking-wider">Dibayar dari</TableHead>
                 <TableHead className="text-center text-xs uppercase tracking-wider">Status</TableHead>
@@ -119,12 +121,18 @@ export function FinanceOverview({
                       {expense.receiptUrl ? <LihatNota url={expense.receiptUrl} kode={`EXP-${String(expense.id).padStart(4, "0")}`} /> : null}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right py-4 text-foreground">{formatCurrency(expense.baseAmount ?? expense.amount)}</TableCell>
-                  <TableCell className="text-right py-4 text-foreground">{formatCurrency(expense.taxAmount ?? 0)}</TableCell>
-                  <TableCell className="text-right font-medium py-4 text-foreground">{formatCurrency(expense.amount)}</TableCell>
+                  <TableCell className="hidden min-[1700px]:table-cell text-right py-4 text-foreground">{formatCurrency(expense.baseAmount ?? expense.amount)}</TableCell>
+                  <TableCell className="hidden min-[1700px]:table-cell text-right py-4 text-foreground">{formatCurrency(expense.taxAmount ?? 0)}</TableCell>
+                  <TableCell className="text-right font-medium py-4 text-foreground">
+                    {formatCurrency(expense.amount)}
+                    {/* Layar < 1700 px: kolom DPP & PPN disembunyiin, rinciannya pindah ke bawah total. */}
+                    {(expense.taxAmount ?? 0) > 0 ? (
+                      <span className="hidden xl:block min-[1700px]:hidden whitespace-nowrap text-xs font-normal text-muted-foreground">PPN {formatCurrency(expense.taxAmount ?? 0)}</span>
+                    ) : null}
+                  </TableCell>
                   <TableCell className="py-4 text-sm">{expense.paymentAccountName ?? expense.paymentAccountCode ?? "-"}</TableCell>
                   <TableCell className="text-center py-4"><Badge>{labelStatus(expense.status)}</Badge></TableCell>
-                  <TableCell className="text-right py-4"><ExpenseRowActions expense={expense} paymentAccounts={paymentAccounts} projects={projects} poKlien={poKlien} poSupplier={poSupplier} /></TableCell>
+                  <TableCell className="text-right py-4"><ExpenseRowActions expense={expense} paymentAccounts={paymentAccounts} projects={projects} poKlien={poKlien} poSupplier={poSupplier} suppliers={suppliers} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>

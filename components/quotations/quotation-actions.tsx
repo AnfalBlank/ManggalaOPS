@@ -10,7 +10,7 @@ import Link from "next/link";
 import { DownloadQuotationButton } from "@/components/pdf/download-quotation-button";
 import { CatatPoDialog } from "@/components/po/po-dialogs";
 import { QuotationRowActions } from "@/components/forms/project-quotation-row-actions";
-import { TableFilterBar } from "@/components/filters/table-filter-bar";
+import { cocokKlien, opsiKlien, TableFilterBar } from "@/components/filters/table-filter-bar";
 import { Badge } from "@/components/ui/badge";
 import { InlineStatusSelect } from "@/components/ui/inline-status-select";
 import { Pagination, paginate } from "@/components/ui/pagination";
@@ -39,7 +39,7 @@ export function QuotationActionsTable({
   poByQuotation?: Record<number, { id: number; poNumber: string }>;
   quotations: QuotationListItem[];
   clients: { id: number; name: string }[];
-  projects: { id: number; name: string }[];
+  projects: { id: number; name: string; clientId?: number }[];
   settings: { companyName?: string | null; companyEmail?: string | null; companyPhone?: string | null; companyAddress?: string | null; defaultSignatoryName?: string | null; defaultSignatoryTitle?: string | null; signatureImageUrl?: string | null; stampImageUrl?: string | null; quotationSignatoryName?: string | null; quotationSignatoryTitle?: string | null; quotationSignatureImageUrl?: string | null };
   filters?: { initialQuery?: string; initialPeriod?: FilterPeriod; initialType?: string };
 }) {
@@ -48,6 +48,8 @@ export function QuotationActionsTable({
   const [type, setType] = useState(filters?.initialType ?? "all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [klien, setKlien] = useState("all");
+  const pilihanKlien = useMemo(() => opsiKlien(quotations), [quotations]);
 
   useEffect(() => {
     setQuery(filters?.initialQuery ?? "");
@@ -56,16 +58,16 @@ export function QuotationActionsTable({
     setPage(1);
   }, [filters?.initialPeriod, filters?.initialQuery, filters?.initialType]);
 
-  useEffect(() => { setPage(1); }, [query, period, type, pageSize]);
+  useEffect(() => { setPage(1); }, [query, period, type, pageSize, klien]);
 
   const filtered = useMemo(
     () => quotations.filter((quote) => {
       const matchesQuery = `${quote.code} ${quote.kodeLama ?? ""} ${quote.clientName} ${quote.projectName ?? ""} ${quote.status} ${labelStatus(quote.status)}`.toLowerCase().includes(query.toLowerCase());
       const matchesPeriod = isWithinPeriod(quote.date, period);
       const matchesType = type === "all" || quote.status === type;
-      return matchesQuery && matchesPeriod && matchesType;
+      return matchesQuery && matchesPeriod && matchesType && cocokKlien(quote, klien);
     }),
-    [period, query, quotations, type],
+    [period, query, quotations, type, klien],
   );
 
   const paged = paginate(filtered, page, pageSize);
@@ -81,6 +83,9 @@ export function QuotationActionsTable({
         typeValue={type}
         onTypeChange={setType}
         typeOptions={quotationStatusOptions}
+        clientValue={klien}
+        onClientChange={setKlien}
+        clientOptions={pilihanKlien}
       />
       <div className="w-full overflow-x-auto pb-4 rounded-xl border">
         <Table className="min-w-[980px] xl:min-w-0">
@@ -154,7 +159,8 @@ export function QuotationActionsTable({
                     ) : quote.status !== "Rejected" ? (
                       <CatatPoDialog
                         terpilih={quote.id}
-                        penawaran={[{ id: quote.id, code: quote.code, clientName: quote.clientName, subject: quote.subject, total: quote.total ?? 0, status: quote.status }]}
+                        penawaran={[{ id: quote.id, code: quote.code, clientId: quote.clientId, clientName: quote.clientName, projectId: quote.projectId, subject: quote.subject, total: quote.total ?? 0, status: quote.status }]}
+                        proyek={projects.flatMap((p) => (p.clientId ? [{ id: p.id, name: p.name, clientId: p.clientId }] : []))}
                         tombol={<button className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white">Catat PO klien</button>}
                       />
                     ) : null}

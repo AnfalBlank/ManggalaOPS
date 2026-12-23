@@ -1,15 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Settings2, ShieldCheck, UserCog } from "lucide-react";
-import { toast } from "sonner";
+import { BookOpenCheck, Building2, FileText, PenLine } from "lucide-react";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ProgressCard } from "@/components/ui/progress-card";
+import { useUnggah } from "@/lib/unggah";
 
 type SettingsData = {
   companyName: string;
@@ -46,9 +47,9 @@ type GambarKey = "signatureImageUrl" | "stampImageUrl" | "quotationSignatureImag
 
 // Satu kolom upload gambar (ttd/stempel): pratinjau, pilih file, hapus.
 function KolomGambar({ label, nilai, onUbah }: { label: string; nilai: string | null; onUbah: (url: string | null) => void }) {
-  const [mengunggah, setMengunggah] = useState(false);
+  const { keadaan, mulai, batal, tutup, sibuk: mengunggah } = useUnggah();
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       <Label>{label}</Label>
       <div className="flex flex-wrap items-center gap-3">
         {nilai ? (
@@ -62,24 +63,17 @@ function KolomGambar({ label, nilai, onUbah }: { label: string; nilai: string | 
           onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
-            setMengunggah(true);
-            try {
-              const form = new FormData();
-              form.append("file", file);
-              const res = await fetch("/api/upload", { method: "POST", body: form });
-              const data = await res.json();
-              if (!res.ok || !data.url) throw new Error(data.error ?? "Gagal upload gambar");
-              onUbah(data.url);
+            e.target.value = "";
+            const url = await mulai(file);
+            if (url) {
+              onUbah(url);
               toast.success("Gambar terunggah. Tekan Simpan setelan biar kepakai.");
-            } catch (error) {
-              toast.error(error instanceof Error ? error.message : "Gagal upload gambar");
-            } finally {
-              setMengunggah(false);
             }
           }}
         />
         {nilai ? <Button type="button" variant="outline" size="sm" onClick={() => onUbah(null)}>Hapus gambar</Button> : null}
       </div>
+      <ProgressCard keadaan={keadaan} onBatal={batal} onTutup={tutup} />
     </div>
   );
 }
@@ -108,6 +102,7 @@ export function SettingsPanel({ initialSettings, accountOptions: dbAccountOption
   };
 
   const save = async () => {
+    if (!(await tanyaSimpan("Simpan setelan?", "Setelan baru dipakai di dokumen dan jurnal berikutnya."))) return;
     try {
       setSaving(true);
       const response = await fetch("/api/settings", {
@@ -126,67 +121,109 @@ export function SettingsPanel({ initialSettings, accountOptions: dbAccountOption
     }
   };
 
+  const pilihAkun = (label: string, key: keyof SettingsData) => (
+    <div className="grid gap-1.5" key={key}>
+      <Label>{label}</Label>
+      <Select value={settings[key] as string} onValueChange={(value) => update(key, value as never)}>
+        <SelectTrigger className="w-full">
+          <SelectValue>{(v: string) => { const a = accounts.find((x) => x.code === v); return a ? `${a.code} - ${a.name}` : v; }}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>{accounts.map((account) => <SelectItem key={account.code} value={account.code}>{account.code} - {account.name}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
+
   return (
-    <div className="grid gap-6 md:grid-cols-3">
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><Settings2 className="size-5 text-primary" /> Data perusahaan</CardTitle></CardHeader>
-        <CardContent className="space-y-4 text-sm text-muted-foreground">
-          <div className="grid gap-2"><Label>Nama perusahaan</Label><Input value={settings.companyName} onChange={(e) => update("companyName", e.target.value)} /></div>
-          <div className="grid gap-2"><Label>Email perusahaan</Label><Input value={settings.companyEmail ?? ""} onChange={(e) => update("companyEmail", e.target.value)} /></div>
-          <div className="grid gap-2"><Label>Telepon</Label><Input value={settings.companyPhone ?? ""} onChange={(e) => update("companyPhone", e.target.value)} /></div>
-          <div className="grid gap-2"><Label>Alamat</Label><Textarea rows={4} value={settings.companyAddress ?? ""} onChange={(e) => update("companyAddress", e.target.value)} /></div>
-        </CardContent>
-      </Card>
+    <div className="grid gap-5">
+      <Bagian ikon={<Building2 className="size-4" />} judul="Data perusahaan" keterangan="Muncul di kop PDF penawaran, tagihan, surat jalan, dan kwitansi.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5 sm:col-span-2"><Label>Nama perusahaan</Label><Input value={settings.companyName} onChange={(e) => update("companyName", e.target.value)} /></div>
+          <div className="grid gap-1.5"><Label>Email perusahaan</Label><Input type="email" value={settings.companyEmail ?? ""} onChange={(e) => update("companyEmail", e.target.value)} /></div>
+          <div className="grid gap-1.5"><Label>Telepon</Label><Input value={settings.companyPhone ?? ""} onChange={(e) => update("companyPhone", e.target.value)} /></div>
+          <div className="grid gap-1.5 sm:col-span-2"><Label>Alamat</Label><Textarea rows={3} value={settings.companyAddress ?? ""} onChange={(e) => update("companyAddress", e.target.value)} /></div>
+        </div>
+      </Bagian>
 
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><UserCog className="size-5 text-primary" /> Penawaran, tagihan & akun</CardTitle></CardHeader>
-        <CardContent className="space-y-4 text-sm text-muted-foreground">
-          <div className="grid gap-2"><Label>PPN bawaan (%)</Label><Input type="number" value={settings.defaultTaxPercent} onChange={(e) => update("defaultTaxPercent", Number(e.target.value) || 0)} /></div>
-          <div className="grid gap-2"><Label>Masa berlaku penawaran (hari)</Label><Input type="number" value={settings.quotationValidityDays} onChange={(e) => update("quotationValidityDays", Number(e.target.value) || 0)} /></div>
-          <div className="grid gap-2"><Label>Jatuh tempo tagihan (hari)</Label><Input type="number" value={settings.invoiceDueDays} onChange={(e) => update("invoiceDueDays", Number(e.target.value) || 0)} /></div>
-          <div className="grid gap-2"><Label>Cara bayar bawaan</Label><Select value={settings.defaultPaymentMethod} onValueChange={(value) => update("defaultPaymentMethod", value ?? "CBD")}><SelectTrigger className="w-full"><SelectValue>{(v: string) => ({ CBD: "CBD (bayar sebelum kirim)", Term: "Tempo" } as Record<string, string>)[v] ?? v}</SelectValue></SelectTrigger><SelectContent><SelectItem value="CBD">CBD (bayar sebelum kirim)</SelectItem><SelectItem value="Term">Tempo</SelectItem><SelectItem value="Transfer">Transfer</SelectItem></SelectContent></Select></div>
-          <div className="grid gap-2"><Label>Nama penanda tangan tagihan & kwitansi</Label><Input value={settings.defaultSignatoryName} onChange={(e) => update("defaultSignatoryName", e.target.value)} /></div>
-          <div className="grid gap-2"><Label>Jabatan penanda tangan tagihan & kwitansi</Label><Input value={settings.defaultSignatoryTitle} onChange={(e) => update("defaultSignatoryTitle", e.target.value)} /></div>
-          {[
-            ["Akun kas", "defaultCashAccountCode"],
-            ["Akun Bank Mandiri", "defaultBankMandiriAccountCode"],
-            ["Akun Bank BCA", "defaultBankBcaAccountCode"],
-            ["Akun piutang", "defaultReceivableAccountCode"],
-            ["Akun aset tetap", "defaultFixedAssetAccountCode"],
-            ["Akun utang", "defaultLiabilityAccountCode"],
-            ["Akun modal", "defaultEquityAccountCode"],
-            ["Akun pendapatan proyek", "defaultProjectRevenueAccountCode"],
-            ["Akun pendapatan non-proyek", "defaultNonProjectRevenueAccountCode"],
-            ["Akun beban operasional", "defaultOperationalExpenseAccountCode"],
-            ["Akun beban proyek", "defaultProjectExpenseAccountCode"],
-          ].map(([label, key]) => (
-            <div className="grid gap-2" key={key}><Label>{label}</Label><Select value={settings[key as keyof SettingsData] as string} onValueChange={(value) => update(key as keyof SettingsData, value as never)}><SelectTrigger className="w-full"><SelectValue>{(v: string) => { const a = accounts.find((x) => x.code === v); return a ? `${a.code} - ${a.name}` : v; }}</SelectValue></SelectTrigger><SelectContent>{accounts.map((account) => <SelectItem key={account.code} value={account.code}>{account.code} - {account.name}</SelectItem>)}</SelectContent></Select></div>
-          ))}
-        </CardContent>
-      </Card>
+      <Bagian ikon={<FileText className="size-4" />} judul="Penawaran & tagihan" keterangan="Isian bawaan tiap kali bikin penawaran atau tagihan baru. Masih bisa diubah per dokumen.">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-1.5"><Label>PPN bawaan (%)</Label><Input type="number" value={settings.defaultTaxPercent} onChange={(e) => update("defaultTaxPercent", Number(e.target.value) || 0)} /></div>
+          <div className="grid gap-1.5"><Label>Penawaran berlaku (hari)</Label><Input type="number" value={settings.quotationValidityDays} onChange={(e) => update("quotationValidityDays", Number(e.target.value) || 0)} /></div>
+          <div className="grid gap-1.5"><Label>Jatuh tempo tagihan (hari)</Label><Input type="number" value={settings.invoiceDueDays} onChange={(e) => update("invoiceDueDays", Number(e.target.value) || 0)} /></div>
+          <div className="grid gap-1.5"><Label>Cara bayar bawaan</Label><Select value={settings.defaultPaymentMethod} onValueChange={(value) => update("defaultPaymentMethod", value ?? "CBD")}><SelectTrigger className="w-full"><SelectValue>{(v: string) => ({ CBD: "CBD (bayar sebelum kirim)", Term: "Tempo" } as Record<string, string>)[v] ?? v}</SelectValue></SelectTrigger><SelectContent><SelectItem value="CBD">CBD (bayar sebelum kirim)</SelectItem><SelectItem value="Term">Tempo</SelectItem><SelectItem value="Transfer">Transfer</SelectItem></SelectContent></Select></div>
+          <div className="grid gap-1.5"><Label>Penanda tangan tagihan & kwitansi</Label><Input value={settings.defaultSignatoryName} onChange={(e) => update("defaultSignatoryName", e.target.value)} /></div>
+          <div className="grid gap-1.5"><Label>Jabatannya</Label><Input value={settings.defaultSignatoryTitle} onChange={(e) => update("defaultSignatoryTitle", e.target.value)} /></div>
+        </div>
+      </Bagian>
 
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" /> Tanda tangan PDF</CardTitle></CardHeader>
-        <CardContent className="space-y-4 text-sm text-muted-foreground">
-
-          <div className="space-y-4">
-            <h4 className="font-semibold text-sm text-foreground">Penanda tangan penawaran</h4>
-            <p className="text-xs text-muted-foreground">Dipakai di PDF penawaran. PNG latar transparan paling rapi; tanda tangan & stempel boleh jadi satu gambar.</p>
-            <div className="grid gap-2"><Label>Nama</Label><Input value={settings.quotationSignatoryName} onChange={(e) => update("quotationSignatoryName", e.target.value)} /></div>
-            <div className="grid gap-2"><Label>Jabatan</Label><Input value={settings.quotationSignatoryTitle} onChange={(e) => update("quotationSignatoryTitle", e.target.value)} /></div>
-            <KolomGambar label="Tanda tangan penawaran" nilai={settings.quotationSignatureImageUrl} onUbah={(url) => update("quotationSignatureImageUrl" as GambarKey, url)} />
+      <Bagian ikon={<PenLine className="size-4" />} judul="Tanda tangan PDF" keterangan="PNG latar transparan paling rapi. Tanda tangan dan stempel boleh jadi satu gambar.">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid content-start gap-4 rounded-lg border bg-muted/30 p-4">
+            <div>
+              <h4 className="text-sm font-semibold text-foreground">Di PDF penawaran</h4>
+              <p className="text-xs text-muted-foreground">Nama dan jabatan bisa beda dari penanda tangan tagihan.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5"><Label>Nama</Label><Input value={settings.quotationSignatoryName} onChange={(e) => update("quotationSignatoryName", e.target.value)} /></div>
+              <div className="grid gap-1.5"><Label>Jabatan</Label><Input value={settings.quotationSignatoryTitle} onChange={(e) => update("quotationSignatoryTitle", e.target.value)} /></div>
+            </div>
+            <KolomGambar label="Tanda tangan" nilai={settings.quotationSignatureImageUrl} onUbah={(url) => update("quotationSignatureImageUrl" as GambarKey, url)} />
           </div>
-
-          <div className="border-t pt-4 space-y-4">
-            <h4 className="font-semibold text-sm text-foreground">Tanda tangan tagihan & kwitansi</h4>
-            <p className="text-xs text-muted-foreground">Dipakai di PDF tagihan dan kwitansi, atas nama penanda tangan tagihan ({settings.defaultSignatoryName}). Kosong = PDF tanpa tanda tangan.</p>
+          <div className="grid content-start gap-4 rounded-lg border bg-muted/30 p-4">
+            <div>
+              <h4 className="text-sm font-semibold text-foreground">Di PDF tagihan & kwitansi</h4>
+              <p className="text-xs text-muted-foreground">Atas nama {settings.defaultSignatoryName || "penanda tangan tagihan"}. Kosong berarti PDF tanpa tanda tangan.</p>
+            </div>
             <KolomGambar label="Tanda tangan" nilai={settings.signatureImageUrl} onUbah={(url) => update("signatureImageUrl" as GambarKey, url)} />
             <KolomGambar label="Stempel" nilai={settings.stampImageUrl} onUbah={(url) => update("stampImageUrl" as GambarKey, url)} />
           </div>
+        </div>
+      </Bagian>
 
-          <div className="pt-4 flex flex-col gap-2"><Button disabled={saving} onClick={save}>{saving ? "Menyimpan..." : "Simpan setelan"}</Button></div>
-        </CardContent>
-      </Card>
+      <Bagian ikon={<BookOpenCheck className="size-4" />} judul="Akun jurnal otomatis" keterangan="Akun yang dipakai waktu pembayaran, tagihan, dan pengeluaran dijurnal otomatis. Ubah cuma kalau daftar akunnya diganti.">
+        <div className="grid gap-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {pilihAkun("Kas", "defaultCashAccountCode")}
+            {pilihAkun("Bank Mandiri", "defaultBankMandiriAccountCode")}
+            {pilihAkun("Bank BCA", "defaultBankBcaAccountCode")}
+          </div>
+          <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+            {pilihAkun("Piutang", "defaultReceivableAccountCode")}
+            {pilihAkun("Aset tetap", "defaultFixedAssetAccountCode")}
+            {pilihAkun("Utang", "defaultLiabilityAccountCode")}
+            {pilihAkun("Modal", "defaultEquityAccountCode")}
+          </div>
+          <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+            {pilihAkun("Pendapatan proyek", "defaultProjectRevenueAccountCode")}
+            {pilihAkun("Pendapatan non-proyek", "defaultNonProjectRevenueAccountCode")}
+            {pilihAkun("Beban operasional", "defaultOperationalExpenseAccountCode")}
+            {pilihAkun("Beban proyek", "defaultProjectExpenseAccountCode")}
+          </div>
+          <p className="rounded-lg bg-primary/[0.05] px-3 py-2 text-xs text-muted-foreground">PPN di tagihan masuk ke akun 2101 (PPN keluaran). PPN dari faktur belanja masuk ke akun 1301 (PPN masukan).</p>
+        </div>
+      </Bagian>
+
+      <div className="sticky bottom-3 z-20 rounded-xl border bg-card/95 px-4 py-3 shadow-[0_8px_24px_-8px_rgb(16_26_51/0.25)] backdrop-blur">
+        <div className="flex items-center justify-end gap-3">
+          <span className="hidden text-sm text-muted-foreground sm:inline">Perubahan baru kepakai setelah disimpan.</span>
+          <Button disabled={saving} onClick={save} className="max-sm:w-full">{saving ? "Menyimpan..." : "Simpan setelan"}</Button>
+        </div>
+      </div>
     </div>
+  );
+}
+
+// Satu kelompok setelan: judul + keterangan di kiri, isian di kanan (di HP bertumpuk).
+function Bagian({ ikon, judul, keterangan, children }: { ikon: React.ReactNode; judul: string; keterangan: string; children: React.ReactNode }) {
+  return (
+    <section className="surface grid gap-4 p-4 md:grid-cols-[220px_1fr] md:gap-8 md:p-6">
+      <div>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+          <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">{ikon}</span>
+          {judul}
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{keterangan}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
   );
 }

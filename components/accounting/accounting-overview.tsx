@@ -74,13 +74,13 @@ export function AccountingOverview({
 
   return (
     <>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <ClickableStatCard href="/accounting" title="Daftar akun" value={accounts.length} hint="Lihat semua akun" icon={<BookOpen className="size-5" />} accentClassName="bg-blue-50 text-blue-600" />
-        <ClickableStatCard href="/accounting?period=month" title="Jurnal umum" value={Object.keys(grouped).length} hint="Jurnal sesuai filter (klik: bulan ini)" icon={<ReceiptText className="size-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
-        <ClickableStatCard href="/accounting?type=Revenue" title="Akun pendapatan" value={accounts.filter((account) => account.type === "Revenue").length} hint="Lihat akun pendapatan" icon={<Scale className="size-5" />} accentClassName="bg-purple-50 text-purple-600" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <ClickableStatCard href="/accounting" title="Daftar akun" value={accounts.length} hint="Lihat semua akun" icon={<BookOpen className="size-5" />} accentClassName="bg-primary/10 text-primary" />
+        <ClickableStatCard href="/accounting?period=month" title="Jurnal umum" value={Object.keys(grouped).length} hint="Jurnal sesuai filter (klik: bulan ini)" icon={<ReceiptText className="size-5" />} accentClassName="bg-primary/10 text-primary" />
+        <ClickableStatCard href="/accounting?type=Revenue" title="Akun pendapatan" value={accounts.filter((account) => account.type === "Revenue").length} hint="Lihat akun pendapatan" icon={<Scale className="size-5" />} accentClassName="bg-primary/10 text-primary" />
       </div>
 
-      <div className="mb-6">
+      <div>
         <TableFilterBar
           value={query}
           onChange={setQuery}
@@ -93,13 +93,13 @@ export function AccountingOverview({
         />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6 mb-8">
-        <div className="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-border p-4 md:p-6 flex flex-col h-full">
-          <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2 mb-4"><BookOpen className="size-5 text-primary" /> Daftar akun</h2>
+      <div className="grid xl:grid-cols-3 gap-5">
+        <div className="xl:col-span-1 surface p-4 md:p-5 flex flex-col h-full">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground flex items-center gap-2 mb-4"><BookOpen className="size-5 text-primary" /> Daftar akun</h2>
           <div className="overflow-y-auto pr-2" style={{ maxHeight: "500px" }}>
             <div className="flex flex-col gap-3">
               {filteredAccounts.map((account) => (
-                <div key={account.code} className="p-3 rounded-lg border border-border/50 hover:bg-slate-50 transition-colors flex justify-between items-center group">
+                <div key={account.code} className="p-3 rounded-lg border border-border/50 hover:bg-muted/60 transition-colors flex justify-between items-center group">
                   <div className="flex flex-col min-w-0">
                     <span className="text-sm font-semibold text-primary">{account.code} - {account.name}</span>
                     <span className="text-xs text-muted-foreground">{labelTipeAkun(account.type)}</span>
@@ -111,17 +111,17 @@ export function AccountingOverview({
           </div>
         </div>
 
-        <Card className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-border p-4 md:p-6">
+        <Card className="xl:col-span-2 p-4 md:p-5">
           <CardContent className="p-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><h2 className="text-lg font-bold tracking-tight text-foreground">Jurnal umum</h2><LedgerExportButton entries={filteredEntries.map((entry) => ({ date: format(new Date(entry.date), "yyyy-MM-dd"), description: labelJurnal(entry.description, nomorTagihan), accountCode: `${entry.accountCode} - ${entry.accountName ?? '-'}`, debit: entry.debit ?? 0, credit: entry.credit ?? 0 }))} /></div>
-            <div className="w-full overflow-x-auto pb-4 rounded-xl border max-md:border-0 max-md:pb-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><h2 className="text-lg font-semibold tracking-tight text-foreground">Jurnal umum</h2><LedgerExportButton entries={filteredEntries.map((entry) => ({ date: format(new Date(entry.date), "yyyy-MM-dd"), description: labelJurnal(entry.description, nomorTagihan), accountCode: `${entry.accountCode} - ${entry.accountName ?? '-'}`, debit: entry.debit ?? 0, credit: entry.credit ?? 0 }))} /></div>
+            <div className="w-full max-h-[640px] overflow-auto rounded-lg border">
               <Table className="min-w-[600px]">
                 <TableHeader className="bg-muted/50 sticky top-0 z-10 backdrop-blur-sm">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-[100px] text-xs uppercase tracking-wider">Tanggal</TableHead>
-                    <TableHead className="text-xs uppercase tracking-wider text-left">Akun</TableHead>
-                    <TableHead className="text-right text-xs uppercase tracking-wider">Debit</TableHead>
-                    <TableHead className="text-right text-xs uppercase tracking-wider">Kredit</TableHead>
+                    <TableHead className="w-[100px] ">Tanggal</TableHead>
+                    <TableHead className=" text-left">Akun</TableHead>
+                    <TableHead className="text-right ">Debit</TableHead>
+                    <TableHead className="text-right ">Kredit</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -132,10 +132,10 @@ export function AccountingOverview({
                       </TableRow>
                       {journalEntries.map((entry, index) => (
                         <TableRow key={`${journalId}-${index}`} className="border-b-0 hover:bg-transparent">
-                          <TableCell className="py-2 align-top text-xs text-muted-foreground w-[100px] max-md:empty:hidden">{index === 0 ? format(new Date(entry.date), "dd/MM/yy") : ""}</TableCell>
+                          <TableCell className="py-2 align-top text-xs text-muted-foreground w-[100px] max-xl:empty:hidden">{index === 0 ? format(new Date(entry.date), "dd/MM/yy") : ""}</TableCell>
                           <TableCell className="py-2 text-sm">{entry.accountCode} - {entry.accountName ?? '-'}</TableCell>
-                          <TableCell className="text-right py-2 font-medium max-md:empty:hidden">{entry.debit ? formatCurrency(entry.debit) : ""}</TableCell>
-                          <TableCell className="text-right py-2 font-medium max-md:empty:hidden">{entry.credit ? formatCurrency(entry.credit) : ""}</TableCell>
+                          <TableCell className="text-right py-2 font-medium max-xl:empty:hidden">{entry.debit ? formatCurrency(entry.debit) : ""}</TableCell>
+                          <TableCell className="text-right py-2 font-medium max-xl:empty:hidden">{entry.credit ? formatCurrency(entry.credit) : ""}</TableCell>
                         </TableRow>
                       ))}
                     </Fragment>

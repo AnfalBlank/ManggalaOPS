@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { payments } from "@/db/schema";
@@ -36,6 +37,26 @@ export async function POST(request: NextRequest) {
     const referenceCode = nullableTrim(body.referenceCode, 200);
 
     await ensurePaymentMatchesInvoice({ invoiceId, clientId, amount });
+
+    // Cegah transfer yang sama dicatat dua kali.
+    const lama = await db
+      .select({ amount: payments.amount, date: payments.date, referenceCode: payments.referenceCode })
+      .from(payments)
+      .where(eq(payments.invoiceId, invoiceId));
+    if (referenceCode) {
+      const refSama = lama.find((p) => (p.referenceCode ?? "").trim().toLowerCase() === referenceCode.trim().toLowerCase());
+      ensure(!refSama, `No. referensi "${referenceCode}" udah dipakai buat pembayaran tagihan ini. Cek lagi, mungkin udah dicatat.`);
+    }
+    if (body.konfirmasiDobel !== true) {
+      const batas = Date.now() - 30 * 60 * 1000;
+      const mirip = lama.find((p) => Math.abs(p.amount - amount) < 1 && new Date(p.date).getTime() >= batas);
+      if (mirip) {
+        return NextResponse.json(
+          { error: `Pembayaran Rp ${amount.toLocaleString("id-ID")} buat tagihan ini baru aja dicatat (kurang dari 30 menit lalu).`, perluKonfirmasi: true },
+          { status: 409 },
+        );
+      }
+    }
 
     // Ditulis dulu lalu dicek di transaksi yang sama: dua pembayaran yang disimpan bareng gak bisa lewat total tagihan.
     const inserted = await db.transaction(async (tx) => {

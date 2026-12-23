@@ -243,6 +243,7 @@ export const expenses = sqliteTable('expenses', {
   clientPoId: integer('client_po_id').references((): AnySQLiteColumn => clientPos.id),
   supplierPoId: integer('supplier_po_id').references((): AnySQLiteColumn => supplierPos.id),
   receiptUrl: text('receipt_url'),
+  supplierId: integer('supplier_id').references((): AnySQLiteColumn => suppliers.id),
 });
 
 // 4. Accounting (Double-Entry)
@@ -374,6 +375,8 @@ export const clientPos = sqliteTable('client_pos', {
   fileUrl: text('file_url'),
   notes: text('notes'),
   closedAt: integer('closed_at', { mode: 'timestamp' }),
+  // 'barang' = pengadaan barang (tanpa proyek), 'proyek' = proyek / jasa (0026)
+  jenis: text('jenis').default('proyek'),
   createdBy: integer('created_by').references(() => users.id),
   createdAt: integer('created_at', { mode: 'timestamp' }),
 });
@@ -393,6 +396,7 @@ export const supplierPos = sqliteTable('supplier_pos', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   nomor: text('nomor').unique(), // nomor surat tersimpan (0025), dikunci pas dibuat
   clientPoId: integer('client_po_id').references(() => clientPos.id).notNull(),
+  supplierId: integer('supplier_id').references((): AnySQLiteColumn => suppliers.id),
   supplierName: text('supplier_name').notNull(),
   supplierContact: text('supplier_contact'),
   supplierPhone: text('supplier_phone'),
@@ -412,6 +416,7 @@ export const supplierPos = sqliteTable('supplier_pos', {
 export const supplierPoItems = sqliteTable('supplier_po_items', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   supplierPoId: integer('supplier_po_id').references(() => supplierPos.id).notNull(),
+  clientPoItemId: integer('client_po_item_id').references(() => clientPoItems.id),
   description: text('description').notNull(),
   qty: integer('qty').notNull(),
   unit: text('unit').default('Unit'),
@@ -425,3 +430,23 @@ export const nomorDokumen = sqliteTable('nomor_dokumen', {
   tahun: integer('tahun').notNull(),
   terakhir: integer('terakhir').notNull(),
 }, (t) => [primaryKey({ columns: [t.jenis, t.tahun] })]);
+
+// Daftar supplier / toko langganan (0026). Diisi otomatis tiap bikin PO supplier atau catat belanja dengan nama baru.
+export const suppliers = sqliteTable('suppliers', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  contactPerson: text('contact_person'),
+  phone: text('phone'),
+  email: text('email'),
+  address: text('address'),
+  notes: text('notes'),
+  createdAt: integer('created_at', { mode: 'timestamp' }),
+});
+
+// Barang PO klien yang dibeli lewat satu belanja (nota), tanpa PO supplier (0026).
+export const expensePoItems = sqliteTable('expense_po_items', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  expenseId: integer('expense_id').references(() => expenses.id).notNull(),
+  clientPoItemId: integer('client_po_item_id').references(() => clientPoItems.id).notNull(),
+  qty: integer('qty').notNull(),
+});

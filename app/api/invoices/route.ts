@@ -51,7 +51,17 @@ export async function POST(request: NextRequest) {
     ensure(subtotal > 0, "Subtotal tagihan harus lebih dari 0");
     const { tax, total } = computeOutputTax(subtotal, normalizeTaxPercent(body.taxPercent, 11));
     const dueDate = body.dueDate ? new Date(body.dueDate) : null;
-    const clientPoId = body.clientPoId ? ensurePositiveInt(body.clientPoId, "clientPoId") : null;
+    let clientPoId = body.clientPoId ? ensurePositiveInt(body.clientPoId, "clientPoId") : null;
+    const quotationIdBody = body.quotationId ? ensurePositiveInt(body.quotationId, "quotationId") : null;
+    const projectIdBody = body.projectId ? ensurePositiveInt(body.projectId, "projectId") : null;
+    // Tagihan yang dibikin di luar halaman PO tapi penawaran/proyeknya udah punya PO: sambungkan ke PO itu,
+    // biar batas "total tagihan gak boleh lewat nilai PO" tetap jalan dan gak ada tagihan dobel.
+    if (!clientPoId && (quotationIdBody || projectIdBody)) {
+      const poTerkait = await db.query.clientPos.findFirst({
+        where: quotationIdBody ? eq(clientPos.quotationId, quotationIdBody) : eq(clientPos.projectId, projectIdBody!),
+      });
+      if (poTerkait && poTerkait.clientId === clientId) clientPoId = poTerkait.id;
+    }
     if (clientPoId) {
       const po = await db.query.clientPos.findFirst({ where: eq(clientPos.id, clientPoId) });
       ensure(po, "PO klien tidak ditemukan");
@@ -65,8 +75,8 @@ export async function POST(request: NextRequest) {
       const inserted = await tx.insert(invoices).values({
         nomor,
         clientId,
-        projectId: body.projectId ? ensurePositiveInt(body.projectId, "projectId") : null,
-        quotationId: body.quotationId ? ensurePositiveInt(body.quotationId, "quotationId") : null,
+        projectId: projectIdBody,
+        quotationId: quotationIdBody,
         clientPoId,
         date: tanggal,
         dueDate,

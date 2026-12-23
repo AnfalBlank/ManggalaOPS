@@ -95,6 +95,7 @@ export type InvoiceListItem = {
   projectId: number | null;
   projectName: string | null;
   quotationId: number | null;
+  quotationCode?: string | null;
   clientPoId?: number | null;
   clientPoNumber?: string | null;
   date: string | null;

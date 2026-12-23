@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/auth";
 import { getDeliveryOrders } from "@/lib/data-delivery";
 import { getAppSettings } from "@/lib/settings";
 import { ambilNomor, nomorDokumen } from "@/lib/nomor-dokumen";
+import { cekSuratJalanTagihan } from "@/lib/cegah-dobel";
 
 /**
  * Auto-generate a delivery order from an existing invoice. The created
@@ -80,6 +81,9 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ invoi
         serialNumber: null,
         notes: null,
       })));
+
+      // Cek ulang di transaksi: dua klik barengan gak boleh bikin 2 surat jalan buat 1 tagihan.
+      await cekSuratJalanTagihan(tx, invoiceId);
 
       return createdId;
     });

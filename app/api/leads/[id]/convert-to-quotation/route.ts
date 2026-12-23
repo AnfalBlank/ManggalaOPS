@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import { leads, quotationItems, quotations } from "@/db/schema";
+import { auditLog, leads, quotationItems, quotations } from "@/db/schema";
 import { ensurePositiveInt, toErrorResponse } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
@@ -15,15 +15,39 @@ import { ambilNomor } from "@/lib/nomor-dokumen";
  * the client and the estimated value as a single line item; sales can then
  * refine items and totals before sending to the client.
  */
-export async function POST(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user } = await requireRole(["admin", "sales"]);
     const { id } = await params;
     const leadId = ensurePositiveInt(id, "lead id");
+    const body = await request.json().catch(() => ({}));
 
     const lead = await db.query.leads.findFirst({ where: eq(leads.id, leadId) });
     if (!lead) {
       return NextResponse.json({ error: "Calon klien tidak ditemukan" }, { status: 404 });
+    }
+
+    // Cegah dobel: kalau calon klien ini udah pernah dibikinin penawaran, minta konfirmasi dulu.
+    if (body?.konfirmasiDobel !== true) {
+      const pernah = await db
+        .select({ payload: auditLog.payload })
+        .from(auditLog)
+        .where(and(eq(auditLog.action, "lead.convert_to_quotation"), eq(auditLog.entityId, String(leadId))))
+        .orderBy(desc(auditLog.id))
+        .limit(1);
+      if (pernah.length > 0) {
+        let nomor = "";
+        try {
+          const qid = Number(JSON.parse(pernah[0].payload ?? "{}").quotationId);
+          if (qid) nomor = ` (penawaran #${qid})`;
+        } catch {
+          // payload lama yang gak bisa dibaca: cukup pesan umum
+        }
+        return NextResponse.json(
+          { error: `Calon klien ini udah pernah dibikinin penawaran${nomor}.`, perluKonfirmasi: true },
+          { status: 409 },
+        );
+      }
     }
 
     const settings = await getAppSettings();

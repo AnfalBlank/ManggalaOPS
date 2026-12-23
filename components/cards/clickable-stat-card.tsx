@@ -3,15 +3,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
+// Kartu angka yang bisa diklik (dipakai di banyak halaman). Gayanya sama dengan kartu di Beranda.
 export function ClickableStatCard({
   href,
   title,
   value,
   hint,
   icon,
-  accentClassName = "bg-blue-50 text-blue-600",
+  accentClassName = "bg-primary/[0.07] text-primary",
   featured = false,
 }: {
   href: string;
@@ -23,17 +24,19 @@ export function ClickableStatCard({
   featured?: boolean;
 }) {
   return (
-    <Link href={href} className="block h-full cursor-pointer">
-      <Card className={`h-full cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] ${featured ? "border-primary/20 bg-blue-50/50" : "border-border/60"}`}>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 px-3 sm:px-4">
-          <CardTitle className={`text-xs sm:text-sm font-medium ${featured ? "text-primary" : "text-muted-foreground"}`}>{title}</CardTitle>
-          <div className={`size-8 sm:size-10 shrink-0 rounded-full flex items-center justify-center ${accentClassName}`}>{icon}</div>
-        </CardHeader>
-        <CardContent className="px-3 sm:px-4">
-          <div className={`text-[15px] leading-tight sm:text-2xl font-bold tabular-nums [overflow-wrap:anywhere] ${featured ? "text-primary" : "text-slate-800"}`}>{value}</div>
-          {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
-        </CardContent>
-      </Card>
+    <Link
+      href={href}
+      className={cn(
+        "group flex h-full min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgb(16_26_51/0.04)] outline-none transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-[0_4px_16px_-4px_rgb(29_78_216/0.18)] focus-visible:ring-3 focus-visible:ring-primary/25 sm:p-4",
+        featured && "border-primary/30 bg-primary/[0.04]",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className={cn("text-xs font-medium sm:text-sm", featured ? "text-primary" : "text-muted-foreground")}>{title}</span>
+        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg [&>svg]:size-4", accentClassName)}>{icon}</span>
+      </div>
+      <div className={cn("text-[15px] leading-tight font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-2xl", featured ? "text-primary" : "text-foreground")}>{value}</div>
+      {hint ? <p className="mt-auto text-xs text-muted-foreground">{hint}</p> : null}
     </Link>
   );
 }

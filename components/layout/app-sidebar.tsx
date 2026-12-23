@@ -3,6 +3,7 @@
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -12,41 +13,72 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import {
-  LayoutDashboard,
-  FolderKanban,
+  BookOpen,
+  Building2,
+  Calculator,
+  ClipboardCheck,
   FileSignature,
   FileText,
+  FolderKanban,
+  LayoutDashboard,
   LineChart,
+  PieChart,
   Settings,
-  UserCog,
-  Building2,
   ShieldCheck,
-  ClipboardCheck,
+  Store,
+  Truck,
+  UserCog,
+  UserPlus,
+  Wallet,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import type { AppRole } from "@/lib/auth";
 import { canAccessPath } from "@/lib/role-access";
 
-type Sub = { title: string; url: string };
-const navItems: { title: string; url: string; icon: typeof LayoutDashboard; sub?: Sub[] }[] = [
-  { title: "Beranda", url: "/", icon: LayoutDashboard },
-  { title: "Klien", url: "/clients", icon: Building2, sub: [{ title: "Calon klien", url: "/leads" }] },
-  { title: "Penawaran", url: "/quotations", icon: FileSignature, sub: [{ title: "Kalkulator untung", url: "/calculator" }] },
-  { title: "PO klien", url: "/po", icon: ClipboardCheck, sub: [{ title: "Surat jalan", url: "/delivery-orders" }] },
-  { title: "Proyek", url: "/projects", icon: FolderKanban },
-  { title: "Tagihan", url: "/invoices", icon: FileText, sub: [{ title: "Pembayaran masuk", url: "/payments" }] },
+type Menu = { title: string; url: string; icon: typeof LayoutDashboard };
+
+// Menu diurutkan sesuai alur kerja: jualan -> kerjain PO -> nagih & catat uang.
+const kelompokMenu: { label: string | null; items: Menu[] }[] = [
+  { label: null, items: [{ title: "Beranda", url: "/", icon: LayoutDashboard }] },
   {
-    title: "Keuangan",
-    url: "/finance",
-    icon: LineChart,
-    sub: [
-      { title: "Akuntansi", url: "/accounting" },
-      { title: "Laporan", url: "/reports" },
+    label: "Penjualan",
+    items: [
+      { title: "Klien", url: "/clients", icon: Building2 },
+      { title: "Calon klien", url: "/leads", icon: UserPlus },
+      { title: "Penawaran", url: "/quotations", icon: FileSignature },
+      { title: "Kalkulator untung", url: "/calculator", icon: Calculator },
     ],
   },
-  { title: "Pengguna", url: "/users", icon: UserCog },
+  {
+    label: "Operasional",
+    items: [
+      { title: "PO klien", url: "/po", icon: ClipboardCheck },
+      { title: "Surat jalan", url: "/delivery-orders", icon: Truck },
+      { title: "Supplier", url: "/suppliers", icon: Store },
+      { title: "Proyek", url: "/projects", icon: FolderKanban },
+    ],
+  },
+  {
+    label: "Keuangan",
+    items: [
+      { title: "Tagihan", url: "/invoices", icon: FileText },
+      { title: "Pembayaran masuk", url: "/payments", icon: Wallet },
+      { title: "Kas & pengeluaran", url: "/finance", icon: LineChart },
+      { title: "Akuntansi", url: "/accounting", icon: BookOpen },
+      { title: "Laporan", url: "/reports", icon: PieChart },
+    ],
+  },
+  {
+    label: "Sistem",
+    items: [
+      { title: "Pengguna", url: "/users", icon: UserCog },
+      { title: "Log aktivitas", url: "/audit-log", icon: ShieldCheck },
+      { title: "Setelan", url: "/settings", icon: Settings },
+    ],
+  },
 ];
 
 function aktif(pathname: string, url: string) {
@@ -63,123 +95,72 @@ function getInitials(name?: string) {
 
 export function AppSidebar({ role = "admin", user }: { role?: string; user?: { name: string; email: string } }) {
   const pathname = usePathname();
-  const normalizedRole = (role ?? "admin") as AppRole;
-  // Menu utama tampil kalau jabatan boleh buka menu itu atau salah satu sub-menunya.
-  const visibleItems = navItems
-    .map((item) => ({ ...item, sub: item.sub?.filter((sub) => canAccessPath(normalizedRole, sub.url)) }))
-    .filter((item) => canAccessPath(normalizedRole, item.url) || (item.sub?.length ?? 0) > 0)
-    .map((item) => (canAccessPath(normalizedRole, item.url) ? item : { ...item, url: item.sub![0].url }));
+  const jabatan = (role ?? "admin") as AppRole;
+  const kelompok = kelompokMenu
+    .map((k) => ({ ...k, items: k.items.filter((item) => canAccessPath(jabatan, item.url)) }))
+    .filter((k) => k.items.length > 0);
 
   return (
-    <Sidebar className="border-r-0 shadow-xl" variant="sidebar">
-      <div className="flex h-full w-full flex-col bg-[#0A1128] bg-gradient-to-b from-[#0A1128] to-[#0F172A] text-slate-300">
-        <SidebarHeader className="py-6 px-4 border-b border-white/5">
-          <div className="flex items-center gap-3">
-            <div className="size-10 flex items-center justify-center shrink-0">
-              <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full text-[#249EF0]">
-                <circle cx="50" cy="18" r="11" fill="currentColor" />
-                <path d="M 18 36 L 40 22 L 50 32 L 40 42 L 34 36 L 34 58 L 18 58 Z" fill="currentColor" />
-                <path d="M 82 36 L 60 22 L 50 32 L 60 42 L 66 36 L 66 58 L 82 58 Z" fill="currentColor" />
-                <path d="M 18 64 L 34 64 L 34 78 L 50 90 L 66 78 L 66 64 L 82 64 L 82 68 L 66 82 L 50 96 L 34 82 L 18 68 Z" fill="currentColor" />
-                <path d="M 43 40 L 57 40 L 57 82 L 50 88 L 43 82 Z" fill="currentColor" />
-              </svg>
+    <Sidebar collapsible="icon" className="border-r-0">
+      <div className="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground">
+        <SidebarHeader className="px-3 pt-5 pb-4">
+          <Link href="/" className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+            <Image src="/logo-ikon.png" alt="" width={552} height={769} priority className="h-11 w-auto shrink-0 group-data-[collapsible=icon]:h-8" />
+            <div className="flex min-w-0 flex-col leading-none group-data-[collapsible=icon]:hidden">
+              <span className="text-[16px] font-black tracking-[0.02em] text-[#23a7f6]">PT. MANGGALA</span>
+              <span className="mt-1 text-[11.5px] font-extrabold tracking-[0.04em] text-[#23a7f6]">UTAMA INDONESIA</span>
             </div>
-            <div className="flex flex-col justify-center">
-              <span className="font-black text-[15px] tracking-wide text-white leading-tight uppercase font-sans">PT. Manggala</span>
-              <span className="text-[10px] tracking-[0.2em] text-[#249EF0] font-bold uppercase mt-0.5">Utama Indonesia</span>
-            </div>
-          </div>
+          </Link>
         </SidebarHeader>
 
-        <SidebarContent className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar py-4">
-          <SidebarGroup>
-            <SidebarGroupLabel className="text-[10px] uppercase font-bold text-blue-300/50 mb-2 px-4 tracking-wider">Menu</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-1 px-2">
-                {visibleItems.map((item) => {
-                  const isActive = aktif(pathname, item.url);
-                  const diBagian = isActive || (item.sub ?? []).some((sub) => aktif(pathname, sub.url));
-                  return (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton
-                        render={<Link href={item.url} />}
-                        tooltip={item.title}
-                        className={`h-10 rounded-lg flex items-center gap-3 px-3 transition-all duration-200 group ${isActive ? "bg-blue-600/10 text-white font-medium relative" : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-200"}`}
-                      >
-                        {isActive && (
-                          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-500 rounded-r-md shadow-[0_0_10px_2px_rgba(59,130,246,0.3)]" />
-                        )}
-                        <item.icon className={`size-[18px] transition-colors ${isActive ? "text-blue-500" : "text-slate-500 group-hover:text-blue-400"}`} />
-                        <span className="text-sm">{item.title}</span>
-                      </SidebarMenuButton>
-                      {diBagian && item.sub && item.sub.length > 0 ? (
-                        <div className="ml-9 mt-1 mb-1 flex flex-col gap-0.5 border-l border-white/10 pl-3">
-                          {item.sub.map((sub) => (
-                            <Link
-                              key={sub.url}
-                              href={sub.url}
-                              className={`rounded-md px-2 py-1.5 text-[13px] transition-colors ${aktif(pathname, sub.url) ? "text-white bg-blue-600/10" : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"}`}
-                            >
-                              {sub.title}
-                            </Link>
-                          ))}
-                        </div>
-                      ) : null}
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-
-          {canAccessPath(normalizedRole, "/audit-log") || canAccessPath(normalizedRole, "/settings") ? (
-          <SidebarGroup className="mt-8">
-            <SidebarGroupLabel className="text-[10px] uppercase font-bold text-blue-300/50 mb-2 px-4 tracking-wider">Sistem</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-1 px-2">
-                {canAccessPath(normalizedRole, "/audit-log") ? (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      render={<Link href="/audit-log" />}
-                      className={`h-10 rounded-lg flex items-center gap-3 px-3 transition-all duration-200 group ${
-                        pathname === "/audit-log"
-                          ? "bg-blue-600/10 text-white font-medium relative"
-                          : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-200"
-                      }`}
-                    >
-                      <ShieldCheck className="size-[18px] text-slate-500 group-hover:text-amber-300 transition-colors" />
-                      <span className="text-sm">Log aktivitas</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ) : null}
-                {canAccessPath(normalizedRole, "/settings") ? (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      render={<Link href="/settings" />}
-                      className="h-10 rounded-lg flex items-center gap-3 px-3 transition-all duration-200 text-slate-400 group hover:bg-slate-800/50 hover:text-slate-200"
-                    >
-                      <Settings className="size-[18px] text-slate-500 group-hover:text-slate-300 transition-colors" />
-                      <span className="text-sm">Setelan</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ) : null}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-          ) : null}
+        <SidebarContent className="no-scrollbar gap-1 pb-4">
+          {kelompok.map((k) => (
+            <SidebarGroup key={k.label ?? "utama"} className="py-1">
+              {k.label ? (
+                <SidebarGroupLabel className="h-7 px-3 text-[11px] font-semibold text-[#7d8bab]">{k.label}</SidebarGroupLabel>
+              ) : null}
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-0.5">
+                  {k.items.map((item) => {
+                    const isActive = aktif(pathname, item.url);
+                    return (
+                      <SidebarMenuItem key={item.url}>
+                        <SidebarMenuButton
+                          render={<Link href={item.url} />}
+                          tooltip={item.title}
+                          isActive={isActive}
+                          className={`relative h-9 gap-3 rounded-lg px-3 text-[13.5px] transition-colors ${
+                            isActive
+                              ? "bg-white/[0.09] font-semibold text-white hover:bg-white/[0.12] hover:text-white data-active:bg-white/[0.09] data-active:text-white"
+                              : "text-[#b6c1d6] hover:bg-white/[0.05] hover:text-white"
+                          }`}
+                        >
+                          {isActive ? (
+                            <span aria-hidden className="absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#5aa9f5] group-data-[collapsible=icon]:hidden" />
+                          ) : null}
+                          <item.icon className={`size-[18px] shrink-0 ${isActive ? "text-[#5aa9f5]" : "text-[#7d8bab]"}`} />
+                          <span className="truncate">{item.title}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
         </SidebarContent>
 
-        <div className="p-4 mt-auto border-t border-white/5">
-          <div className="flex items-center gap-3 p-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group">
-            <div className="size-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center shrink-0 border border-white/10 shadow-inner">
-              <span className="text-white text-xs font-bold">{getInitials(user?.name)}</span>
+        <SidebarFooter className="border-t border-sidebar-border p-3">
+          <div className="flex items-center gap-3 rounded-lg p-1.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1d4ed8] text-xs font-bold text-white ring-2 ring-white/10">
+              {getInitials(user?.name)}
             </div>
-            <div className="flex flex-col overflow-hidden">
-              <span className="text-sm font-semibold text-white truncate group-hover:text-blue-100 transition-colors">{user?.name ?? "Manggala Ops"}</span>
-              <span className="text-xs text-slate-400 truncate group-hover:text-slate-300">{user?.email ?? "ops@manggala-utama.id"}</span>
+            <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
+              <span className="truncate text-sm font-semibold text-white">{user?.name ?? "Manggala Ops"}</span>
+              <span className="truncate text-xs text-[#7d8bab]">{user?.email ?? "ops@manggala-utama.id"}</span>
             </div>
           </div>
-        </div>
+        </SidebarFooter>
       </div>
     </Sidebar>
   );

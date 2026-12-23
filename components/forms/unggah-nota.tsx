@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import { FileUp, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifikasi";
 
+import { ProgressCard } from "@/components/ui/progress-card";
 import { tampilkanBerkas } from "@/lib/dokumen-pdf";
+import { useUnggah } from "@/lib/unggah";
 
 // Unggah foto/PDF nota lewat /api/upload yang udah ada. Nilai = URL file (/api/uploads/...).
 export function UnggahNota({ value, onChange, wajib }: { value: string; onChange: (url: string) => void; wajib?: boolean }) {
-  const [loading, setLoading] = useState(false);
+  const { keadaan, mulai, batal, tutup, sibuk: loading } = useUnggah();
   return (
     <div className="grid gap-1.5">
       <div className="flex flex-wrap items-center gap-3">
@@ -24,20 +25,9 @@ export function UnggahNota({ value, onChange, wajib }: { value: string; onChange
               const f = e.target.files?.[0];
               e.target.value = "";
               if (!f) return;
-              setLoading(true);
-              try {
-                const fd = new FormData();
-                fd.append("file", f);
-                const res = await fetch("/api/upload", { method: "POST", body: fd });
-                const d = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(d.error ?? "Unggah nota gagal");
-                onChange(d.url);
-                toast.success("Nota keunggah");
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Unggah nota gagal");
-              } finally {
-                setLoading(false);
-              }
+              const url = await mulai(f);
+              if (url) onChange(url);
+              else toast.error("Nota belum keunggah. Coba pilih file lagi.");
             }}
           />
         </label>
@@ -49,6 +39,7 @@ export function UnggahNota({ value, onChange, wajib }: { value: string; onChange
           <span className={wajib ? "text-sm text-rose-600" : "text-sm text-muted-foreground"}>{wajib ? "Nota wajib diunggah" : "Belum ada nota"}</span>
         )}
       </div>
+      <ProgressCard keadaan={keadaan} onBatal={batal} onTutup={tutup} />
       <p className="text-xs text-muted-foreground">JPG, PNG, WEBP, atau PDF, maks 8 MB.</p>
     </div>
   );

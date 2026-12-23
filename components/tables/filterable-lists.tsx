@@ -6,7 +6,7 @@ import { Receipt } from "lucide-react";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
-import { TableFilterBar } from "@/components/filters/table-filter-bar";
+import { cocokKlien, opsiKlien, TableFilterBar } from "@/components/filters/table-filter-bar";
 import { WhatsappReminderButton } from "@/components/invoices/whatsapp-reminder-button";
 import { DownloadInvoiceLetterButton } from "@/components/pdf/download-invoice-letter-button";
 import { DownloadKwitansiButton } from "@/components/pdf/download-kwitansi-button";
@@ -48,6 +48,7 @@ function useFilterState(filters?: TableFilterState) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [klien, setKlien] = useState("all");
 
   useEffect(() => {
     setQuery(filters?.initialQuery ?? "");
@@ -59,9 +60,9 @@ function useFilterState(filters?: TableFilterState) {
   // Reset to page 1 when filters change
   useEffect(() => {
     setPage(1);
-  }, [query, period, type, pageSize, sort]);
+  }, [query, period, type, pageSize, sort, klien]);
 
-  return { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort };
+  return { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort, klien, setKlien };
 }
 
 const leadStatusOptions = [
@@ -95,7 +96,8 @@ const paymentMethodOptions = [
 
 
 export function FilterableLeadsTable({ leads, clients, filters }: { leads: LeadListItem[]; clients: ClientOption[]; filters?: TableFilterState }) {
-  const { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort } = useFilterState(filters);
+  const { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort, klien, setKlien } = useFilterState(filters);
+  const pilihanKlien = useMemo(() => opsiKlien(leads), [leads]);
 
   const filtered = useMemo(
     () => {
@@ -103,11 +105,11 @@ export function FilterableLeadsTable({ leads, clients, filters }: { leads: LeadL
         const matchesQuery = `${lead.code} ${lead.clientName} ${lead.serviceName} ${lead.status} ${labelStatus(lead.status)}`.toLowerCase().includes(query.toLowerCase());
         const matchesPeriod = isWithinPeriod(lead.createdAt, period);
         const matchesType = type === "all" || lead.status === type;
-        return matchesQuery && matchesPeriod && matchesType;
+        return matchesQuery && matchesPeriod && matchesType && cocokKlien(lead, klien);
       });
       return [...searched].sort((a, b) => sort === "newest" ? b.id - a.id : a.id - b.id);
     },
-    [leads, period, query, type, sort],
+    [leads, period, query, type, sort, klien],
   );
 
   const paged = paginate(filtered, page, pageSize);
@@ -125,6 +127,9 @@ export function FilterableLeadsTable({ leads, clients, filters }: { leads: LeadL
             typeValue={type}
             onTypeChange={setType}
             typeOptions={leadStatusOptions}
+            clientValue={klien}
+            onClientChange={setKlien}
+            clientOptions={pilihanKlien}
           />
         </div>
         <select
@@ -177,20 +182,33 @@ export function FilterableLeadsTable({ leads, clients, filters }: { leads: LeadL
   );
 }
 
-export function FilterableInvoicesTable({ invoices, clients, settings, filters }: { invoices: InvoiceListItem[]; clients: ClientOption[]; settings: DocumentSettings; filters?: TableFilterState }) {
-  const { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort } = useFilterState(filters);
+export function FilterableInvoicesTable({
+  invoices,
+  clients,
+  settings,
+  filters,
+  tautan = { penawaran: false, po: false },
+}: {
+  invoices: InvoiceListItem[];
+  clients: ClientOption[];
+  settings: DocumentSettings;
+  filters?: TableFilterState;
+  tautan?: { penawaran: boolean; po: boolean };
+}) {
+  const { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort, klien, setKlien } = useFilterState(filters);
+  const pilihanKlien = useMemo(() => opsiKlien(invoices), [invoices]);
 
   const filtered = useMemo(
     () => {
       const searched = invoices.filter((invoice) => {
-        const matchesQuery = `${invoice.code} ${invoice.kodeLama ?? ""} ${invoice.clientName} ${invoice.projectName ?? ""} ${invoice.status} ${labelStatus(invoice.status)}`.toLowerCase().includes(query.toLowerCase());
+        const matchesQuery = `${invoice.code} ${invoice.kodeLama ?? ""} ${invoice.clientName} ${invoice.projectName ?? ""} ${invoice.quotationCode ?? ""} ${invoice.clientPoNumber ?? ""} ${invoice.status} ${labelStatus(invoice.status)}`.toLowerCase().includes(query.toLowerCase());
         const matchesPeriod = isWithinPeriod(invoice.date, period);
         const matchesType = type === "all" || invoice.status === type;
-        return matchesQuery && matchesPeriod && matchesType;
+        return matchesQuery && matchesPeriod && matchesType && cocokKlien(invoice, klien);
       });
       return [...searched].sort((a, b) => sort === "newest" ? b.id - a.id : a.id - b.id);
     },
-    [invoices, period, query, type, sort],
+    [invoices, period, query, type, sort, klien],
   );
 
   const paged = paginate(filtered, page, pageSize);
@@ -208,6 +226,9 @@ export function FilterableInvoicesTable({ invoices, clients, settings, filters }
             typeValue={type}
             onTypeChange={setType}
             typeOptions={invoiceStatusOptions}
+            clientValue={klien}
+            onClientChange={setKlien}
+            clientOptions={pilihanKlien}
           />
         </div>
         <select
@@ -235,7 +256,33 @@ export function FilterableInvoicesTable({ invoices, clients, settings, filters }
           <TableBody>
             {paged.map((invoice) => (
               <TableRow key={invoice.id}>
-                <TableCell>{invoice.code}</TableCell>
+                <TableCell>
+                  {invoice.code}
+                  {invoice.quotationCode ? (
+                    <div className="text-xs text-muted-foreground">
+                      Penawaran{" "}
+                      {tautan.penawaran ? (
+                        <Link href={`/quotations?q=${encodeURIComponent(invoice.quotationCode)}`} className="font-medium text-primary underline underline-offset-2">
+                          {invoice.quotationCode}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{invoice.quotationCode}</span>
+                      )}
+                    </div>
+                  ) : null}
+                  {invoice.clientPoId && invoice.clientPoNumber ? (
+                    <div className="text-xs text-muted-foreground">
+                      PO{" "}
+                      {tautan.po ? (
+                        <Link href={`/po/${invoice.clientPoId}`} className="font-medium text-primary underline underline-offset-2">
+                          {invoice.clientPoNumber}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{invoice.clientPoNumber}</span>
+                      )}
+                    </div>
+                  ) : null}
+                </TableCell>
                 <TableCell>{invoice.clientName}<div className="text-xs text-muted-foreground">{namaProyek(invoice.projectName)}</div></TableCell>
                 <TableCell>{tgl(invoice.date)}<div className="text-xs text-muted-foreground">Jatuh tempo {tgl(invoice.dueDate)}</div></TableCell>
                 <TableCell className="text-right">{invoice.amountPaid ? formatCurrency(invoice.amountPaid) : "-"}</TableCell>
@@ -296,7 +343,8 @@ export function FilterableInvoicesTable({ invoices, clients, settings, filters }
 }
 
 export function FilterablePaymentsTable({ payments, clients, invoices, settings, filters }: { payments: PaymentListItem[]; clients: ClientOption[]; invoices: InvoiceOption[]; settings: DocumentSettings; filters?: TableFilterState }) {
-  const { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort } = useFilterState(filters);
+  const { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort, klien, setKlien } = useFilterState(filters);
+  const pilihanKlien = useMemo(() => opsiKlien(payments), [payments]);
 
   const filtered = useMemo(
     () => {
@@ -304,11 +352,11 @@ export function FilterablePaymentsTable({ payments, clients, invoices, settings,
         const matchesQuery = `${payment.code} ${payment.kodeLama ?? ""} ${payment.clientName} ${payment.invoiceCode} ${payment.invoiceKodeLama ?? ""} ${payment.paymentMethod ?? ""}`.toLowerCase().includes(query.toLowerCase());
         const matchesPeriod = isWithinPeriod(payment.date, period);
         const matchesType = type === "all" || (payment.paymentMethod ?? "").toLowerCase() === type.toLowerCase();
-        return matchesQuery && matchesPeriod && matchesType;
+        return matchesQuery && matchesPeriod && matchesType && cocokKlien(payment, klien);
       });
       return [...searched].sort((a, b) => sort === "newest" ? b.id - a.id : a.id - b.id);
     },
-    [payments, period, query, type, sort],
+    [payments, period, query, type, sort, klien],
   );
 
   const paged = paginate(filtered, page, pageSize);
@@ -326,6 +374,9 @@ export function FilterablePaymentsTable({ payments, clients, invoices, settings,
             typeValue={type}
             onTypeChange={setType}
             typeOptions={paymentMethodOptions}
+            clientValue={klien}
+            onClientChange={setKlien}
+            clientOptions={pilihanKlien}
           />
         </div>
         <select
@@ -345,7 +396,7 @@ export function FilterablePaymentsTable({ payments, clients, invoices, settings,
               <TableHead>Klien</TableHead>
               <TableHead>Tagihan</TableHead>
               <TableHead>Cara bayar</TableHead>
-              <TableHead>Masuk ke akun</TableHead>
+              <TableHead>Ke akun</TableHead>
               <TableHead className="text-right">Jumlah</TableHead>
               <TableHead className="text-right">Tanggal</TableHead>
               <TableHead className="text-center">Kwitansi</TableHead>

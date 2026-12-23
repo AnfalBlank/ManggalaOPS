@@ -7,7 +7,7 @@ import { ensure, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { computeExpenseTax, normalizeExpenseTaxMode, normalizeExpenseTaxPercent } from "@/lib/expense-tax";
-import { BelanjaDobelError, bacaTautanBelanja, cekBelanjaDobel } from "@/lib/belanja";
+import { BelanjaDobelError, bacaBarangBelanja, bacaTautanBelanja, cekBelanjaDobel, simpanBarangBelanja } from "@/lib/belanja";
 import { upsertExpenseJournal } from "@/lib/expense-journal";
 import { parseMoneyInput } from "@/lib/money";
 import { labelKategori } from "@/lib/expense-categories";
@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
     ensure(description.length > 0, "Keterangan pengeluaran wajib diisi");
 
     const tautan = await bacaTautanBelanja(body);
+    const barang = await bacaBarangBelanja(body, tautan);
     const date = body.date ? new Date(body.date) : new Date();
     ensure(!Number.isNaN(date.getTime()), "Tanggal gak valid");
     await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, konfirmasi: body.konfirmasiDobel === true });
@@ -73,10 +74,12 @@ export async function POST(request: NextRequest) {
       clientPoId: tautan.clientPoId,
       supplierPoId: tautan.supplierPoId,
       receiptUrl: tautan.receiptUrl,
+      supplierId: tautan.supplierId,
       paymentAccountCode,
     }).returning({ id: expenses.id });
 
     if (inserted[0]?.id) {
+      await simpanBarangBelanja(inserted[0].id, barang);
       await upsertExpenseJournal(inserted[0].id);
       await createNotification({ title: "Pengeluaran baru", message: `${labelKategori(category)} sebesar Rp ${computedTax.totalAmount.toLocaleString('id-ID')} dicatat.`, type: "warning", targetRole: "finance" });
       await audit({ userId: user.id, action: "expense.create", entity: "expense", entityId: inserted[0].id, payload: { category, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, supplierPoId: tautan.supplierPoId } });

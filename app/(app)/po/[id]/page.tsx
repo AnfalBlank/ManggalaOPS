@@ -19,6 +19,7 @@ import { formatCurrency } from "@/lib/format";
 import { getClientPoDetail } from "@/lib/po";
 import { getCurrentUser } from "@/lib/session-auth";
 import { getAppSettings } from "@/lib/settings";
+import { getSupplierOptions } from "@/lib/supplier";
 import { labelStatus } from "@/lib/label-status";
 import { canAccessPath } from "@/lib/role-access";
 import type { AppRole } from "@/lib/auth";
@@ -49,7 +50,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const poId = Number(id);
   if (!Number.isInteger(poId) || poId <= 0) notFound();
-  const [detail, settings, semuaTagihan, user] = await Promise.all([getClientPoDetail(poId), getAppSettings(), getInvoices(), getCurrentUser()]);
+  const [detail, settings, semuaTagihan, user, daftarSupplier] = await Promise.all([getClientPoDetail(poId), getAppSettings(), getInvoices(), getCurrentUser(), getSupplierOptions()]);
   if (!detail) notFound();
   const { po, items, suratJalan, poSupplier, penerima, tagihanDefault } = detail;
   const tagihan = semuaTagihan.filter((t) => t.clientPoId === poId);
@@ -84,7 +85,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">{po.clientName}</p>
-              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-primary break-words">PO {po.poNumber}</h1>
+              <h1 className="page-title break-words">PO {po.poNumber}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 Tanggal PO {tgl(po.poDate)} · dari{" "}
                 {canAccessPath(role as AppRole, "/quotations") ? (
@@ -95,6 +96,14 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
                   <span className="font-medium">{po.quotationCode}</span>
                 )}
                 {po.quotationSubject ? ` · ${po.quotationSubject}` : ""}
+              </p>
+              <p className="mt-1 text-sm">
+                <span className="rounded-full border bg-slate-50 px-2 py-0.5 text-xs font-medium">{po.jenis === "barang" ? "Pengadaan barang" : "Proyek / jasa"}</span>
+                {po.projectId && canAccessPath(role as AppRole, "/projects") ? (
+                  <Link href="/projects" className="ml-2 text-xs font-medium text-primary underline">
+                    {namaProyek ?? "Lihat proyek"}
+                  </Link>
+                ) : null}
               </p>
             </div>
             <div className="sm:text-right">
@@ -119,13 +128,17 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
         </CardContent>
       </Card>
 
-      <Bagian judul="Barang di PO" keterangan={`${po.qtyDikirim} dari ${po.qtyTotal} terkirim`}>
+      <Bagian
+        judul="Barang di PO"
+        keterangan={`${po.qtyDikirim} dari ${po.qtyTotal} terkirim · ${items.filter((i) => i.dibeli >= i.qty).length} dari ${items.length} barang udah dibeli`}
+      >
         {items.length === 0 ? (
           <Kosong teks="Penawaran ini gak punya daftar barang." />
         ) : (
           <ul className="divide-y divide-border/50">
             {items.map((i) => {
               const sisa = Math.max(i.qty - i.dikirim, 0);
+              const belumBeli = Math.max(i.qty - i.dibeli, 0);
               return (
                 <li key={i.id} className="flex items-start justify-between gap-3 p-4">
                   <div className="min-w-0">
@@ -135,8 +148,8 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
                     </p>
                   </div>
                   <div className="text-right shrink-0 text-sm">
-                    <p className={sisa === 0 ? "font-medium text-emerald-700" : "font-medium text-slate-900"}>{sisa === 0 ? "Terkirim semua" : `Sisa ${sisa}`}</p>
-                    <p className="text-xs text-muted-foreground">dikirim {i.dikirim}</p>
+                    <p className={sisa === 0 ? "font-medium text-emerald-700" : "font-medium text-slate-900"}>{sisa === 0 ? "Terkirim semua" : `Sisa kirim ${sisa}`}</p>
+                    <p className={belumBeli === 0 ? "text-xs text-emerald-700" : "text-xs text-amber-700"}>{belumBeli === 0 ? "Udah dibeli semua" : `Belum dibeli ${belumBeli}`}</p>
                   </div>
                 </li>
               );
@@ -147,11 +160,11 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
 
       <Bagian
         judul="PO ke supplier"
-        keterangan="Pembelian barang ke supplier buat PO ini."
-        aksi={bisaUang && terbuka && items.length > 0 ? <PoSupplierDialog poId={po.id} items={items} /> : null}
+        keterangan="Terbitkan PO ke supplier sebelum beli barang. Supplier baru otomatis masuk daftar supplier."
+        aksi={bisaUang && terbuka && items.length > 0 ? <PoSupplierDialog poId={po.id} items={items} suppliers={daftarSupplier} /> : null}
       >
         {poSupplier.length === 0 ? (
-          <Kosong teks="Belum ada PO ke supplier. Kalau barangnya gak dibeli ke supplier (jasa / stok sendiri), lewati aja." />
+          <Kosong teks="Belum ada PO ke supplier. Kalau barangnya dibeli langsung di toko (tanpa PO), catat lewat &quot;Catat belanja&quot; aja. Jasa / stok sendiri: lewati." />
         ) : (
           <ul className="divide-y divide-border/50">
             {poSupplier.map((s) => (
@@ -291,6 +304,8 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
               po={{ id: po.id, poNumber: po.poNumber, clientName: po.clientName, projectId: po.projectId, projectName: namaProyek }}
               poSupplier={poSupplier.filter((s) => s.status !== "Batal").map((s) => ({ id: s.id, code: s.code, clientPoId: s.clientPoId, supplierName: s.supplierName }))}
               paymentAccounts={akunBayar}
+              suppliers={daftarSupplier}
+              barangPo={items.map((i) => ({ id: i.id, description: i.description, qty: i.qty, unit: i.unit, dibeli: i.dibeli }))}
             />
           }
         >
@@ -329,7 +344,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
                     <p className="font-medium text-slate-900 break-words">{b.description}</p>
                     <p className="text-xs text-muted-foreground">
                       {b.code} · {tgl(b.date)} · {labelKategori(b.category)}
-                      {b.supplierPoId ? ` · ${kodeSupplier.get(b.supplierPoId) ?? ""}` : ""}
+                      {b.supplierPoId ? ` · ${kodeSupplier.get(b.supplierPoId) ?? ""}` : b.supplierName ? ` · beli di ${b.supplierName}` : ""}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-0.5">

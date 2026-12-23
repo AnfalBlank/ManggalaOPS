@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan, konfirmasi } from "@/components/ui/notifikasi";
 
+import { useKirimSekali } from "@/components/forms/form-segar";
 import { MoneyInput } from "@/components/forms/money-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +32,7 @@ type InvoiceOption = {
   id: number;
   code: string;
   clientId?: number;
-  clientName?: string;
+  clientName?: string | null;
   total?: number;
   amountPaid?: number;
   outstanding?: number;
@@ -53,12 +54,20 @@ type PaymentDialogProps = {
 };
 
 async function postJson(url: string, body: Record<string, unknown>) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({}));
+  const kirimSekali = async (isi: Record<string, unknown>) => {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(isi),
+    });
+    return { response, payload: await response.json().catch(() => ({})) };
+  };
+  let { response, payload } = await kirimSekali(body);
+  // Server curiga ini data dobel: tanya dulu, baru kirim ulang dengan konfirmasi.
+  if (response.status === 409 && payload.perluKonfirmasi) {
+    if (!(await konfirmasi({ judul: "Sepertinya data ini sudah ada", pesan: payload.error, teksYa: "Tetap simpan" }))) throw new Error("Dibatalkan, tidak jadi disimpan");
+    ({ response, payload } = await kirimSekali({ ...body, konfirmasiDobel: true }));
+  }
   if (!response.ok) throw new Error(payload.error ?? "Gagal nyimpen ke server");
   return payload;
 }
@@ -69,7 +78,7 @@ const formatRupiah = (n: number) =>
 export function CreateLeadDialog({ clients }: LeadDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim } = useKirimSekali();
   const [clientId, setClientId] = useState("");
   const [serviceName, setServiceName] = useState("");
   const [estimatedValue, setEstimatedValue] = useState("");
@@ -84,9 +93,9 @@ export function CreateLeadDialog({ clients }: LeadDialogProps) {
     setStatus("New");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => kirim(async () => {
+    if (!(await tanyaSimpan("Tambah calon klien?"))) return;
     try {
-      setLoading(true);
       await postJson("/api/leads", { clientId, serviceName, estimatedValue, status });
       toast.success("Calon klien ditambahkan");
       setOpen(false);
@@ -94,10 +103,8 @@ export function CreateLeadDialog({ clients }: LeadDialogProps) {
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal nambah calon klien");
-    } finally {
-      setLoading(false);
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -155,7 +162,7 @@ export function CreateLeadDialog({ clients }: LeadDialogProps) {
 export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }: PaymentDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim } = useKirimSekali();
   const [clientId, setClientId] = useState("");
   const [invoiceId, setInvoiceId] = useState("");
   const [isPartial, setIsPartial] = useState(false);
@@ -181,6 +188,8 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
     setInvoiceId(safeId);
     setIsPartial(false);
     const inv = filteredInvoices.find((i) => String(i.id) === safeId);
+    // Pilih tagihan dulu tanpa pilih klien? Klien diisi otomatis dari tagihannya.
+    if (inv?.clientId && !clientId) setClientId(String(inv.clientId));
     if (inv?.outstanding) {
       setAmount(String(inv.outstanding));
     } else {
@@ -214,13 +223,13 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
   const canSubmit = clientId && invoiceId && parsedAmount > 0 &&
     (isPartial ? parsedAmount < maxAmount : parsedAmount === maxAmount || parsedAmount <= maxAmount);
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => kirim(async () => {
     if (!isPartial && maxAmount > 0 && parsedAmount > maxAmount) {
       toast.error(`Jumlahnya lebih dari sisa tagihan (${formatRupiah(maxAmount)})`);
       return;
     }
+    if (!(await tanyaSimpan("Catat pembayaran?", `Pembayaran ${formatRupiah(parsedAmount)} dicatat dan masuk ke jurnal.`))) return;
     try {
-      setLoading(true);
       await postJson("/api/payments", {
         clientId,
         invoiceId,
@@ -235,10 +244,8 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal nyatet pembayaran");
-    } finally {
-      setLoading(false);
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
@@ -358,16 +365,18 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
             </Select>
           </div>
 
-          {/* Payment method */}
-          <div className="grid gap-2">
-            <Label>Cara bayar</Label>
-            <Input value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} placeholder="Transfer bank (Mandiri)" />
-          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {/* Payment method */}
+            <div className="grid gap-2">
+              <Label>Cara bayar</Label>
+              <Input value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} placeholder="Transfer bank (Mandiri)" />
+            </div>
 
-          {/* Reference */}
-          <div className="grid gap-2">
-            <Label>No. referensi / bukti transfer</Label>
-            <Input value={referenceCode} onChange={(e) => setReferenceCode(e.target.value)} placeholder="TRX-INV-0099" />
+            {/* Reference */}
+            <div className="grid gap-2">
+              <Label>No. referensi / bukti transfer</Label>
+              <Input value={referenceCode} onChange={(e) => setReferenceCode(e.target.value)} placeholder="TRX-INV-0099" />
+            </div>
           </div>
         </div>
         <DialogFooter>

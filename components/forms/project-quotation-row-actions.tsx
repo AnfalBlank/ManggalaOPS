@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifikasi";
 
 import { DetailDialog, formatCurrency, formatDateSafe } from "@/components/forms/entity-detail-dialogs";
 import { ProjectDialog, QuotationDialog } from "@/components/forms/project-quotation-dialogs";

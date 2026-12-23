@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
+import { denganFormSegar, useKirimSekali } from "@/components/forms/form-segar";
 import { RupiahInput } from "@/components/forms/rupiah-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -19,7 +20,7 @@ const LABEL_CARA_BAYAR: Record<string, string> = {
   Term: "Tempo (bayar setelah jatuh tempo)",
 };
 
-type ClientOption = { id: number; name: string };
+type ClientOption = { id: number; name: string; contactPerson?: string | null; address?: string | null };
 
 type InvoiceItem = {
   id: number;
@@ -69,10 +70,12 @@ async function send(url: string, method: string, body?: Record<string, unknown>)
   return payload;
 }
 
-export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; invoice?: InvoiceRow }) {
+type PoTerbuka = { id: number; poNumber: string; clientId: number };
+
+function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { clients: ClientOption[]; invoice?: InvoiceRow; poTerbuka?: PoTerbuka[]; onSelesai: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim } = useKirimSekali();
   const [clientId, setClientId] = useState(invoice ? String(invoice.clientId) : "");
   const [paymentMethod, setPaymentMethod] = useState(invoice?.paymentMethod ?? "CBD");
   const [dueDate, setDueDate] = useState(invoice?.dueDate?.slice(0, 10) ?? "");
@@ -89,6 +92,7 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
   const [taxPercent, setTaxPercent] = useState(invoice && invoice.subtotal ? String(Number(((invoice.tax / invoice.subtotal) * 100).toFixed(2))) : "11");
   const [defaultTaxPercent, setDefaultTaxPercent] = useState(11);
   const selectedClientName = clients.find((client) => String(client.id) === clientId)?.name;
+  const poKlienIni = poTerbuka.filter((po) => String(po.clientId) === clientId);
   const [items, setItems] = useState<Array<{ description: string; qty: string; unit: string; unitPrice: string }>>(
     invoice?.items?.length
       ? invoice.items.map((item) => ({ description: item.description, qty: String(item.qty), unit: item.unit || "Unit", unitPrice: String(item.unitPrice) }))
@@ -107,7 +111,7 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
         setDefaultTaxPercent(nextTaxPercent);
         setAttachment("-");
         setSubject("Invoice");
-        setRecipientAddress(String(settings.companyAddress ?? "Di tempat") || "Di tempat");
+        // Alamat penerima = alamat klien (diisi pas klien dipilih), bukan alamat kantor sendiri.
         setIntroduction(`Bersama ini kami sampaikan tagihan dari ${settings.companyName ?? "PT. Manggala Utama Indonesia"} atas pekerjaan atau pengadaan yang telah kami laksanakan dengan rincian sebagai berikut:`);
         setTerms(`Pembayaran sesuai metode yang disepakati\nMohon mencantumkan nomor tagihan pada transfer\nTagihan jatuh tempo ${settings.invoiceDueDays ?? 14} hari`);
         const nextDueDate = new Date();
@@ -121,23 +125,15 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
     return () => { active = false; };
   }, [invoice, open]);
 
-  // Auto-fill recipient fields from client data when client is selected.
+  // Ganti klien = data penerima ikut ganti ke klien yang baru (dulu cuma diisi kalau kolomnya masih kosong,
+  // jadi data klien sebelumnya nyangkut).
   const handleClientChange = (id: string | null) => {
     setClientId(id ?? "");
-    if (!id) return;
-    fetch(`/api/clients`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((allClients: Array<{ id: number; name: string; contactPerson?: string | null; address?: string | null }> | null) => {
-        if (!allClients) return;
-        const found = allClients.find((c) => String(c.id) === id);
-        if (!found) return;
-        if (!recipientName) setRecipientName(found.contactPerson || found.name || "");
-        if (!recipientCompany) setRecipientCompany(found.name || "");
-        if (!recipientAddress || recipientAddress === "Di tempat") {
-          setRecipientAddress(found.address || "Di tempat");
-        }
-      })
-      .catch(() => null);
+    const found = clients.find((c) => String(c.id) === id);
+    if (!found) return;
+    setRecipientName(found.contactPerson || found.name || "");
+    setRecipientCompany(found.name || "");
+    setRecipientAddress(found.address || "Di tempat");
   };
 
   const computedItems = useMemo(() => items.map((item) => ({ ...item, amount: parseMoneyInput(item.unitPrice) * Number(item.qty || 0) })), [items]);
@@ -157,7 +153,7 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
   const total = useMemo(() => subtotal + tax, [subtotal, tax]);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o && invoice) onSelesai(); }}>
       <DialogTrigger render={invoice ? <Button variant="outline" size="sm">Ubah</Button> : <Button className="gap-2"><Plus className="size-4" /> Bikin tagihan</Button>} />
       <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -165,6 +161,13 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
           <DialogDescription>{invoice ? "Ubah isi tagihan ini. Total & PDF ikut berubah." : "Isi klien, barang/jasa yang ditagih, cara bayar, dan isi surat tagihan."}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-6">
+          {!invoice && poKlienIni.length > 0 ? (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Klien ini punya PO yang belum ditagih penuh: {poKlienIni.map((po, i) => (
+                <span key={po.id}>{i > 0 ? ", " : ""}<a className="font-medium underline" href={`/po/${po.id}`}>PO {po.poNumber}</a></span>
+              ))}. Kalau tagihan ini buat PO itu, bikin dari halaman PO-nya ya, biar gak ketagih dobel.
+            </div>
+          ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             <div className="grid gap-2"><Label>Klien</Label><Select value={clientId} onValueChange={handleClientChange}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih klien">{selectedClientName}</SelectValue></SelectTrigger><SelectContent>{clients.map((client) => <SelectItem key={client.id} value={String(client.id)}>{client.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-2"><Label>Jatuh tempo</Label><Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
@@ -191,12 +194,12 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
             </div>
             <div className="grid gap-3">
               {items.map((item, index) => (
-                <div key={index} className="grid gap-3 rounded-lg border p-3 md:grid-cols-12">
-                  <div className="md:col-span-5"><Label>Uraian</Label><Textarea rows={3} value={item.description} onChange={(e) => setItems(items.map((row, i) => i === index ? { ...row, description: e.target.value } : row))} /></div>
-                  <div className="md:col-span-1"><Label>Qty</Label><Input type="number" value={item.qty} onChange={(e) => setItems(items.map((row, i) => i === index ? { ...row, qty: e.target.value } : row))} /></div>
-                  <div className="md:col-span-2"><Label>Satuan</Label><Input value={item.unit} onChange={(e) => setItems(items.map((row, i) => i === index ? { ...row, unit: e.target.value } : row))} /></div>
-                  <div className="md:col-span-2"><Label>Harga satuan</Label><RupiahInput value={item.unitPrice} onChange={(value) => setItems(items.map((row, i) => i === index ? { ...row, unitPrice: value } : row))} /></div>
-                  <div className="md:col-span-2"><Label>Jumlah</Label><div className="flex items-center gap-2"><Input readOnly value={`Rp ${formatMoneyInput(computedItems[index]?.amount ?? 0)}`} />{items.length > 1 ? <Button type="button" variant="outline" size="icon" aria-label="Hapus baris" title="Hapus baris" onClick={() => setItems(items.filter((_, i) => i !== index))}><Trash2 className="size-4" /></Button> : null}</div></div>
+                <div key={index} className="grid grid-cols-2 gap-3 rounded-lg border p-3 md:grid-cols-12">
+                  <div className="col-span-2 grid content-start gap-1.5 md:col-span-5"><Label>Uraian</Label><Textarea rows={3} value={item.description} onChange={(e) => setItems(items.map((row, i) => i === index ? { ...row, description: e.target.value } : row))} /></div>
+                  <div className="grid content-start gap-1.5 md:col-span-1"><Label>Qty</Label><Input type="number" value={item.qty} onChange={(e) => setItems(items.map((row, i) => i === index ? { ...row, qty: e.target.value } : row))} /></div>
+                  <div className="grid content-start gap-1.5 md:col-span-2"><Label>Satuan</Label><Input value={item.unit} onChange={(e) => setItems(items.map((row, i) => i === index ? { ...row, unit: e.target.value } : row))} /></div>
+                  <div className="grid content-start gap-1.5 md:col-span-2"><Label>Harga satuan</Label><RupiahInput value={item.unitPrice} onChange={(value) => setItems(items.map((row, i) => i === index ? { ...row, unitPrice: value } : row))} /></div>
+                  <div className="grid content-start gap-1.5 md:col-span-2"><Label>Jumlah</Label><div className="flex items-center gap-2"><Input readOnly value={`Rp ${formatMoneyInput(computedItems[index]?.amount ?? 0)}`} />{items.length > 1 ? <Button type="button" variant="outline" size="icon" aria-label="Hapus baris" title="Hapus baris" onClick={() => setItems(items.filter((_, i) => i !== index))}><Trash2 className="size-4" /></Button> : null}</div></div>
                 </div>
               ))}
             </div>
@@ -219,10 +222,10 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
-          <Button disabled={loading || !clientId || total <= 0 || computedItems.some((item) => !item.description || item.amount <= 0)} onClick={async () => {
+          <Button variant="outline" onClick={() => { setOpen(false); if (invoice) onSelesai(); }}>Batal</Button>
+          <Button disabled={loading || !clientId || total <= 0 || computedItems.some((item) => !item.description || item.amount <= 0)} onClick={() => kirim(async () => {
+            if (!(await tanyaSimpan(invoice ? "Simpan perubahan tagihan?" : "Buat tagihan baru?"))) return;
             try {
-              setLoading(true);
               await send(invoice ? `/api/invoices/${invoice.id}` : "/api/invoices", invoice ? "PATCH" : "POST", {
                 clientId,
                 dueDate,
@@ -242,15 +245,16 @@ export function InvoiceDialog({ clients, invoice }: { clients: ClientOption[]; i
               });
               toast.success(invoice ? "Tagihan diperbarui" : "Tagihan dibuat");
               setOpen(false);
+              onSelesai();
               router.refresh();
             } catch (error) {
               toast.error(error instanceof Error ? error.message : "Gagal menyimpan tagihan");
-            } finally {
-              setLoading(false);
             }
-          }}>{loading ? <Loader2 className="size-4 animate-spin" /> : "Simpan"}</Button>
+          })}>{loading ? <Loader2 className="size-4 animate-spin" /> : "Simpan"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
+
+export const InvoiceDialog = denganFormSegar(InvoiceDialogForm, (p) => p.invoice ?? null);

@@ -1,13 +1,11 @@
 "use client";
 
-import { ReactElement, useState } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { cloneElement, type MouseEvent, type ReactElement } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { konfirmasi } from "@/components/ui/popup-global";
 
 type ConfirmDialogProps = {
-  trigger: ReactElement;
+  trigger: ReactElement<{ onClick?: (e: MouseEvent) => void }>;
   title?: string;
   description?: string;
   confirmText?: string;
@@ -17,13 +15,12 @@ type ConfirmDialogProps = {
 };
 
 /**
- * Reusable confirmation dialog. Replaces window.confirm() for a cleaner UX,
- * styled to match the rest of the app and supports async confirm handlers.
+ * Tombol yang minta konfirmasi dulu lewat modal tengah layar (lihat popup-global).
+ * Modal tetap terbuka dengan tombol berputar selama `onConfirm` jalan; kalau gagal, muncul modal "Gagal".
  *
- * Usage:
  *   <ConfirmDialog
- *     trigger={<Button variant="outline">Delete</Button>}
- *     title="Hapus invoice ini?"
+ *     trigger={<Button variant="outline">Hapus</Button>}
+ *     title="Hapus tagihan ini?"
  *     description="Data akan dihapus permanen."
  *     variant="destructive"
  *     onConfirm={async () => { ... }}
@@ -31,57 +28,25 @@ type ConfirmDialogProps = {
  */
 export function ConfirmDialog({
   trigger,
-  title = "Konfirmasi aksi",
-  description = "Apakah anda yakin ingin melanjutkan?",
-  confirmText = "Lanjutkan",
+  title = "Lanjutkan aksi ini?",
+  description,
+  confirmText = "Ya, lanjutkan",
   cancelText = "Batal",
   variant = "default",
   onConfirm,
 }: ConfirmDialogProps) {
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <div className="flex items-start gap-3">
-            <div
-              className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
-                variant === "destructive" ? "bg-rose-100 text-rose-600" : "bg-amber-100 text-amber-600"
-              }`}
-            >
-              <AlertTriangle className="size-5" />
-            </div>
-            <div className="flex-1">
-              <DialogTitle className="text-base">{title}</DialogTitle>
-              <DialogDescription className="mt-1 text-sm leading-6">{description}</DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
-        <DialogFooter className="gap-2 sm:gap-2">
-          <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
-            {cancelText}
-          </Button>
-          <Button
-            variant={variant === "destructive" ? "destructive" : "default"}
-            disabled={loading}
-            onClick={async () => {
-              try {
-                setLoading(true);
-                await onConfirm();
-                setOpen(false);
-              } finally {
-                setLoading(false);
-              }
-            }}
-          >
-            {loading ? <Loader2 className="size-4 animate-spin mr-1" /> : null}
-            {confirmText}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  return cloneElement(trigger, {
+    onClick: (e: MouseEvent) => {
+      trigger.props.onClick?.(e);
+      if (e.defaultPrevented) return;
+      void konfirmasi({
+        judul: title,
+        pesan: description,
+        teksYa: variant === "destructive" && confirmText === "Hapus" ? "Ya, hapus" : confirmText,
+        teksBatal: cancelText,
+        bahaya: variant === "destructive",
+        aksi: onConfirm,
+      });
+    },
+  });
 }

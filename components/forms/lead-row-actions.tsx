@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileSignature, Pencil, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan, konfirmasi } from "@/components/ui/notifikasi";
 
 import { DetailDialog, formatCurrency, formatDateSafe } from "@/components/forms/entity-detail-dialogs";
+import { useKirimSekali } from "@/components/forms/form-segar";
 import { MoneyInput } from "@/components/forms/money-input";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -49,7 +50,11 @@ export function LeadRowActions({ row, clients }: { row: LeadRow; clients: Client
   const [status, setStatus] = useState(row.status);
   const selectedClientName = clients.find((client) => String(client.id) === clientId)?.name;
 
-  const handleSave = async () => {
+  const simpanSekali = useKirimSekali();
+  const konversiSekali = useKirimSekali();
+
+  const handleSave = () => simpanSekali.kirim(async () => {
+    if (!(await tanyaSimpan("Simpan perubahan calon klien?"))) return;
     try {
       await requestJson(`/api/leads/${row.id}`, "PATCH", { clientId, serviceName, estimatedValue, status });
       toast.success("Calon klien disimpan");
@@ -58,7 +63,7 @@ export function LeadRowActions({ row, clients }: { row: LeadRow; clients: Client
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal nyimpen calon klien");
     }
-  };
+  });
 
   const handleDelete = async () => {
     try {
@@ -70,20 +75,30 @@ export function LeadRowActions({ row, clients }: { row: LeadRow; clients: Client
     }
   };
 
-  const [converting, setConverting] = useState(false);
-  const handleConvert = async () => {
+  const converting = konversiSekali.loading;
+  const handleConvert = () => konversiSekali.kirim(async () => {
+    if (!(await tanyaSimpan("Buat penawaran dari calon klien ini?", "Draf penawaran baru dibuat dan bisa dilengkapi di halaman Penawaran.", "Ya, buat penawaran"))) return;
     try {
-      setConverting(true);
-      const result = await requestJson(`/api/leads/${row.id}/convert-to-quotation`, "POST");
+      let response = await fetch(`/api/leads/${row.id}/convert-to-quotation`, { method: "POST" });
+      let result = await response.json().catch(() => ({}));
+      // Calon klien ini udah pernah dibikinin penawaran: tanya dulu biar gak dobel.
+      if (response.status === 409 && result.perluKonfirmasi) {
+        if (!(await konfirmasi({ judul: "Penawaran untuk calon klien ini sudah ada", pesan: result.error, teksYa: "Tetap buat baru" }))) return;
+        response = await fetch(`/api/leads/${row.id}/convert-to-quotation`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ konfirmasiDobel: true }),
+        });
+        result = await response.json().catch(() => ({}));
+      }
+      if (!response.ok) throw new Error(result.error ?? "Gagal bikin penawaran");
       toast.success(`Draf penawaran #${result.quotationId} dibuat. Lengkapi detailnya di halaman Penawaran.`);
       router.push("/quotations");
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal bikin penawaran");
-    } finally {
-      setConverting(false);
     }
-  };
+  });
 
   return (
     <div className="flex justify-end gap-2">
@@ -116,7 +131,7 @@ export function LeadRowActions({ row, clients }: { row: LeadRow; clients: Client
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
-            <Button onClick={handleSave}>Simpan</Button>
+            <Button disabled={simpanSekali.loading} onClick={handleSave}>Simpan</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

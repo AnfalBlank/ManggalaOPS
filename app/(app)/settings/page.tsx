@@ -1,5 +1,6 @@
 import { RoleGuard } from "@/components/auth/guard";
 import { PageWrapper } from "@/components/layout/page-wrapper";
+import { PageHeader } from "@/components/layout/page-header";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { getCoaList } from "@/lib/accounting";
 import { getAppSettings } from "@/lib/settings";
@@ -42,10 +43,7 @@ export default async function SettingsPage() {
   return (
     <PageWrapper>
       <RoleGuard allow={["admin"]}>
-        <div className="mb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">Setelan</h1>
-          <p className="text-muted-foreground mt-1">Data perusahaan, angka bawaan penawaran & tagihan, akun, dan tanda tangan PDF.</p>
-        </div>
+        <PageHeader title="Setelan" description={<>Data perusahaan, angka bawaan penawaran & tagihan, akun, dan tanda tangan PDF.</>} />
 
         <SettingsPanel initialSettings={settings} accountOptions={accountOptions} />
       </RoleGuard>

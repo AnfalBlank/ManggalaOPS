@@ -2,6 +2,7 @@ import { RoleGuard } from "@/components/auth/guard";
 import { CreateExpenseDialog } from "@/components/forms/expense-dialogs";
 import { FinanceOverview } from "@/components/finance/finance-overview";
 import { RingkasanKeuangan } from "@/components/finance/ringkasan-keuangan";
+import { PageHeader } from "@/components/layout/page-header";
 import { PageWrapper } from "@/components/layout/page-wrapper";
 import { FinanceExportButton } from "@/components/reports/finance-export-button";
 import { ErrorState } from "@/components/ui/state";
@@ -18,16 +19,14 @@ export default async function FinancePage({ searchParams }: { searchParams?: Pro
     return (
       <PageWrapper>
         <RoleGuard allow={["admin", "finance"]}>
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">Keuangan</h1>
-              <p className="text-muted-foreground mt-1">Uang masuk dari klien, uang keluar buat biaya, dan tagihan yang belum dibayar.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+          <PageHeader
+            title="Kas & pengeluaran"
+            description="Uang masuk dari klien, uang keluar buat biaya, dan tagihan yang belum dibayar."
+            actions={<>
               <FinanceExportButton rows={data.recentExpenses.map((expense) => ({ date: new Date(expense.date).toISOString().slice(0, 10), category: labelKategori(expense.category), description: expense.description, amount: expense.amount, status: labelStatus(expense.status) }))} />
-              <CreateExpenseDialog paymentAccounts={data.paymentAccounts} projects={data.projects} poKlien={data.poKlien} poSupplier={data.poSupplier} />
-            </div>
-          </div>
+              <CreateExpenseDialog paymentAccounts={data.paymentAccounts} projects={data.projects} poKlien={data.poKlien} poSupplier={data.poSupplier} suppliers={data.suppliers} />
+            </>}
+          />
 
           <RingkasanKeuangan data={ringkasan} />
 
@@ -37,6 +36,7 @@ export default async function FinancePage({ searchParams }: { searchParams?: Pro
             projects={data.projects}
             poKlien={data.poKlien}
             poSupplier={data.poSupplier}
+            suppliers={data.suppliers}
             filters={{ initialQuery: params.q, initialPeriod: (params.period as "all" | "30d" | "month" | "year") ?? "all", initialType: params.type ?? "all" }}
           />
         </RoleGuard>

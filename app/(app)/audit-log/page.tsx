@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { RoleGuard } from "@/components/auth/guard";
 import { AuditLogTable } from "@/components/audit/audit-log-table";
 import { PageWrapper } from "@/components/layout/page-wrapper";
+import { PageHeader } from "@/components/layout/page-header";
 import { ErrorState } from "@/components/ui/state";
 import { db } from "@/db";
 import { auditLog, users } from "@/db/schema";
@@ -30,12 +31,7 @@ export default async function AuditLogPage() {
     return (
       <PageWrapper>
         <RoleGuard allow={["admin"]}>
-          <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">Log aktivitas</h1>
-            <p className="text-muted-foreground mt-1">
-              Siapa bikin, ubah, atau hapus data, plus riwayat login (500 catatan terbaru).
-            </p>
-          </div>
+          <PageHeader title="Log aktivitas" description={<>Siapa bikin, ubah, atau hapus data, plus riwayat login (500 catatan terbaru).</>} />
           <AuditLogTable
             rows={rows.map((row) => ({
               id: row.id,

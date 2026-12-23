@@ -237,15 +237,18 @@ export async function generateInvoiceLetterPDF(data: InvoicePdfData) {
 
   // ========== SIGNATURE ==========
   let signY = Math.max(ny + 10, y + summaryRows.length * sh + 10);
-  if (needsNewPage(signY, 38)) signY = pageBreak(doc);
+  // Ruang tanda tangan dibuat lega (35mm) agar muat materai + tanda tangan
+  // tanpa menutupi "Hormat kami," maupun nama penanda tangan.
+  const signGap = 35;
+  if (needsNewPage(signY, signGap + 16)) signY = pageBreak(doc);
   const signX = 135;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(20, 41, 68);
   doc.text(format(data.date, "dd MMMM yyyy", { locale: localeId }), signX, signY); signY += 6;
   doc.text("Hormat kami,", signX, signY);
-  const signImgY = signY + 2;
-  signY += 22;
+  const signImgY = signY + (signGap - 15) / 2;
+  signY += signGap;
 
   drawSignatureAndStamp(doc, signX - 5, signImgY, sigStamp.signatureB64, sigStamp.stampB64);
 

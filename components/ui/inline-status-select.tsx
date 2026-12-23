@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, konfirmasi } from "@/components/ui/notifikasi";
 import { useRouter } from "next/navigation";
 
 import {
@@ -65,6 +65,7 @@ export function InlineStatusSelect({
 
   const handleChange = async (next: string | null) => {
     if (!next || next === currentStatus) return;
+    if (!(await konfirmasi({ judul: `Ubah status jadi "${labelStatus(next)}"?`, pesan: `Status sekarang "${labelStatus(currentStatus)}".`, teksYa: "Ya, ubah" }))) return;
     try {
       setSaving(true);
       const res = await fetch(endpoint, {

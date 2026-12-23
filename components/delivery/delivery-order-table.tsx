@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { Loader2, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifikasi";
 
 import { DownloadDeliveryOrderButton } from "@/components/pdf/download-delivery-order-button";
 import { DeliveryOrderDialog, labelPengiriman } from "@/components/forms/delivery-order-dialogs";
-import { TableFilterBar } from "@/components/filters/table-filter-bar";
+import { cocokKlien, opsiKlien, TableFilterBar } from "@/components/filters/table-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { InlineStatusSelect } from "@/components/ui/inline-status-select";
@@ -59,6 +59,8 @@ export function DeliveryOrdersTable({
   const [period, setPeriod] = useState<FilterPeriod>(filters?.initialPeriod ?? "all");
   const [type, setType] = useState(filters?.initialType ?? "all");
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [klien, setKlien] = useState("all");
+  const pilihanKlien = useMemo(() => opsiKlien(deliveries), [deliveries]);
 
   useEffect(() => {
     setQuery(filters?.initialQuery ?? "");
@@ -72,9 +74,9 @@ export function DeliveryOrdersTable({
       const matchesQuery = haystack.includes(query.toLowerCase());
       const matchesPeriod = isWithinPeriod(delivery.date, period);
       const matchesType = type === "all" || delivery.status === type;
-      return matchesQuery && matchesPeriod && matchesType;
+      return matchesQuery && matchesPeriod && matchesType && cocokKlien(delivery, klien);
     }),
-    [deliveries, period, query, type],
+    [deliveries, period, query, type, klien],
   );
 
   return (
@@ -88,9 +90,12 @@ export function DeliveryOrdersTable({
         typeValue={type}
         onTypeChange={setType}
         typeOptions={statusOptions}
+        clientValue={klien}
+        onClientChange={setKlien}
+        clientOptions={pilihanKlien}
       />
 
-      <div className="w-full overflow-x-auto pb-4 rounded-xl border max-md:border-0 max-md:pb-0">
+      <div className="w-full overflow-x-auto pb-4 rounded-xl border max-xl:border-0 max-xl:pb-0">
         <Table className="min-w-[1000px] xl:min-w-0">
           <TableHeader className="bg-slate-50 sticky top-0 z-10">
             <TableRow>

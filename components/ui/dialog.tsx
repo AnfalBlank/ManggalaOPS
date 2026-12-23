@@ -7,8 +7,25 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+// Klik di luar form dan tombol Esc TIDAK menutup form, biar isian gak hilang karena salah klik/pencet.
+// Form cuma ditutup lewat tombol X, Batal, atau setelah Simpan.
+const ALASAN_DIABAIKAN = new Set<string>(["escape-key", "outside-press", "focus-out"])
+
+function Dialog({ disablePointerDismissal = true, onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      disablePointerDismissal={disablePointerDismissal}
+      onOpenChange={(open, detail) => {
+        if (!open && disablePointerDismissal && ALASAN_DIABAIKAN.has(detail.reason)) {
+          detail.cancel()
+          return
+        }
+        onOpenChange?.(open, detail)
+      }}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -102,7 +119,8 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        // Nempel di bawah modal: form panjang gak perlu di-scroll sampai habis buat nemu tombol Simpan.
+        "sticky -bottom-4 z-10 -mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-[color-mix(in_oklab,var(--muted)_50%,var(--popover))] p-4 sm:flex-row sm:justify-end",
         className
       )}
       {...props}

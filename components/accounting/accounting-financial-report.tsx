@@ -68,10 +68,10 @@ export function AccountingFinancialReport({ summary, periodLabel }: { summary: F
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-border p-4 md:p-6 mb-8">
+    <div className="surface p-4 md:p-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Laporan Keuangan</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Laporan Keuangan</h2>
           <p className="text-sm text-muted-foreground">Ringkasan posisi keuangan, performa laba rugi, dan akun kas utama. Dipisah dari pelaporan pajak.</p>
         </div>
         <Button className="gap-2 bg-primary hover:bg-primary/90 text-white" onClick={exportPdf}><FileText className="size-4" /> Lihat PDF</Button>

@@ -6,7 +6,7 @@ import Link from "next/link";
 
 import { LABEL_JABATAN } from "@/lib/label-status";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifikasi";
 
 import { TopbarProfileSettingsDialog } from "@/components/layout/topbar-profile-settings-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";

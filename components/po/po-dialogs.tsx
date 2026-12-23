@@ -3,13 +3,16 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileUp, Loader2, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
+import { denganFormSegar, useKirimSekali } from "@/components/forms/form-segar";
 import { RupiahInput } from "@/components/forms/rupiah-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ProgressCard } from "@/components/ui/progress-card";
+import { useUnggah } from "@/lib/unggah";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/format";
 import { parseMoneyInput } from "@/lib/money";
@@ -34,7 +37,7 @@ const tambahHari = (iso: string, n: number) => {
 
 function Isian({ label, children, wajib, className }: { label: string; children: React.ReactNode; wajib?: boolean; className?: string }) {
   return (
-    <div className={`grid gap-1.5 ${className ?? ""}`}>
+    <div className={`grid min-w-0 gap-1.5 ${className ?? ""}`}>
       <Label>
         {label}
         {wajib ? <span className="text-rose-600"> *</span> : null}
@@ -45,8 +48,9 @@ function Isian({ label, children, wajib, className }: { label: string; children:
 }
 
 function UnggahFile({ value, onChange }: { value: string; onChange: (url: string) => void }) {
-  const [loading, setLoading] = useState(false);
+  const { keadaan, mulai, batal, tutup, sibuk: loading } = useUnggah();
   return (
+    <div className="grid gap-2">
     <div className="flex flex-wrap items-center gap-3">
       <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-slate-50">
         {loading ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />}
@@ -58,20 +62,10 @@ function UnggahFile({ value, onChange }: { value: string; onChange: (url: string
           onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
-            setLoading(true);
-            try {
-              const fd = new FormData();
-              fd.append("file", f);
-              const res = await fetch("/api/upload", { method: "POST", body: fd });
-              const d = await res.json();
-              if (!res.ok) throw new Error(d.error ?? "Upload gagal");
-              onChange(d.url);
-              toast.success("File PO keupload");
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Upload gagal");
-            } finally {
-              setLoading(false);
-            }
+            e.target.value = "";
+            const url = await mulai(f);
+            if (url) onChange(url);
+            else toast.error("File PO belum keunggah. Coba pilih file lagi.");
           }}
         />
       </label>
@@ -81,15 +75,36 @@ function UnggahFile({ value, onChange }: { value: string; onChange: (url: string
         </a>
       ) : null}
     </div>
+    <ProgressCard keadaan={keadaan} onBatal={batal} onTutup={tutup} />
+    </div>
   );
 }
 
-export type PenawaranPilihan = { id: number; code: string; clientName: string; subject: string | null; total: number; status: string };
+export type PenawaranPilihan = {
+  id: number;
+  code: string;
+  clientId?: number;
+  clientName: string;
+  projectId?: number | null;
+  subject: string | null;
+  total: number;
+  status: string;
+};
+export type ProyekPilihan = { id: number; name: string; clientId: number };
+type JenisPo = "" | "barang" | "proyek_baru" | "proyek_ada";
 
-export function CatatPoDialog({ penawaran, terpilih, tombol }: { penawaran: PenawaranPilihan[]; terpilih?: number; tombol?: React.ReactNode }) {
+const PILIHAN_JENIS: { value: Exclude<JenisPo, "">; judul: string; ket: string }[] = [
+  { value: "barang", judul: "Pengadaan barang", ket: "Gak bikin proyek. Dipantau dari halaman PO." },
+  { value: "proyek_baru", judul: "Proyek / jasa baru", ket: "Bikin proyek baru buat PO ini." },
+  { value: "proyek_ada", judul: "Masuk proyek yang ada", ket: "Sambung ke proyek klien ini yang udah jalan." },
+];
+
+type CatatPoProps = { penawaran: PenawaranPilihan[]; proyek?: ProyekPilihan[]; terpilih?: number; tombol?: React.ReactNode };
+
+function CatatPoDialogForm({ penawaran, proyek = [], terpilih, tombol, onSelesai }: CatatPoProps & { onSelesai: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim: kirimSekali } = useKirimSekali();
   const [quotationId, setQuotationId] = useState(terpilih ? String(terpilih) : "");
   const [poNumber, setPoNumber] = useState("");
   const [poDate, setPoDate] = useState(hariIni());
@@ -97,6 +112,11 @@ export function CatatPoDialog({ penawaran, terpilih, tombol }: { penawaran: Pena
   const [fileUrl, setFileUrl] = useState("");
   const [notes, setNotes] = useState("");
   const q = penawaran.find((p) => String(p.id) === quotationId);
+  // Penawaran yang udah disambung ke proyek: bawaannya masuk proyek itu. Selain itu wajib dipilih sendiri.
+  const jenisBawaan = (p?: PenawaranPilihan): JenisPo => (p?.projectId ? "proyek_ada" : "");
+  const [jenis, setJenis] = useState<JenisPo>(() => jenisBawaan(q));
+  const [projectId, setProjectId] = useState(q?.projectId ? String(q.projectId) : "");
+  const proyekKlien = proyek.filter((p) => q?.clientId === undefined || p.clientId === q.clientId);
 
   return (
     <Dialog
@@ -117,10 +137,10 @@ export function CatatPoDialog({ penawaran, terpilih, tombol }: { penawaran: Pena
           )
         }
       />
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Catat PO / kontrak dari klien</DialogTitle>
-          <DialogDescription>Penawaran otomatis jadi &quot;Diterima&quot; dan proyeknya dibikin. Tagihan dibikin nanti dari halaman PO.</DialogDescription>
+          <DialogDescription>Penawaran otomatis jadi &quot;Diterima&quot;. Proyek cuma dibikin kalau PO-nya proyek / jasa. Tagihan dibikin nanti dari halaman PO.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           {terpilih ? (
@@ -131,12 +151,14 @@ export function CatatPoDialog({ penawaran, terpilih, tombol }: { penawaran: Pena
           ) : (
             <Isian label="Penawaran" wajib>
               <select
-                className="h-10 rounded-md border bg-white px-3 text-sm"
+                className="h-10 w-full min-w-0 truncate rounded-md border bg-white px-3 text-sm"
                 value={quotationId}
                 onChange={(e) => {
                   setQuotationId(e.target.value);
                   const p = penawaran.find((x) => String(x.id) === e.target.value);
                   if (p) setValue(String(p.total));
+                  setJenis(jenisBawaan(p));
+                  setProjectId(p?.projectId ? String(p.projectId) : "");
                 }}
               >
                 <option value="">Pilih penawaran…</option>
@@ -148,6 +170,36 @@ export function CatatPoDialog({ penawaran, terpilih, tombol }: { penawaran: Pena
               </select>
             </Isian>
           )}
+          <Isian label="Jenis PO" wajib>
+            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Jenis PO">
+              {PILIHAN_JENIS.map((j) => (
+                <button
+                  key={j.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={jenis === j.value}
+                  onClick={() => setJenis(j.value)}
+                  className={`min-w-0 rounded-lg border p-3 text-left text-sm transition ${jenis === j.value ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-white hover:bg-slate-50"}`}
+                >
+                  <span className="block font-medium">{j.judul}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{j.ket}</span>
+                </button>
+              ))}
+            </div>
+          </Isian>
+          {jenis === "proyek_ada" ? (
+            <Isian label="Proyek" wajib>
+              <select className="h-10 w-full min-w-0 truncate rounded-md border bg-white px-3 text-sm" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                <option value="">Pilih proyek…</option>
+                {proyekKlien.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {q && proyekKlien.length === 0 ? <p className="text-xs text-amber-700">Klien ini belum punya proyek. Pilih &quot;Proyek / jasa baru&quot;.</p> : null}
+            </Isian>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <Isian label="Nomor PO / kontrak klien" wajib>
               <Input value={poNumber} onChange={(e) => setPoNumber(e.target.value)} placeholder="Contoh: PO/2026/0153" />
@@ -168,23 +220,32 @@ export function CatatPoDialog({ penawaran, terpilih, tombol }: { penawaran: Pena
           </Isian>
         </div>
         <DialogFooter>
+          <Button variant="outline" className="w-full sm:w-auto" disabled={loading} onClick={() => setOpen(false)}>Batal</Button>
           <Button
-            disabled={loading}
+            disabled={loading || !jenis || (jenis === "proyek_ada" && !projectId)}
             className="w-full sm:w-auto"
-            onClick={async () => {
-              setLoading(true);
+            onClick={() => kirimSekali(async () => {
+              if (!(await tanyaSimpan("Catat PO klien?"))) return;
               try {
-                const r = await kirim("/api/po", "POST", { quotationId: Number(quotationId), poNumber, poDate, value, fileUrl, notes });
+                const r = await kirim("/api/po", "POST", {
+                  quotationId: Number(quotationId),
+                  poNumber,
+                  poDate,
+                  value,
+                  fileUrl,
+                  notes,
+                  jenis,
+                  projectId: jenis === "proyek_ada" ? Number(projectId) : null,
+                });
                 toast.success("PO klien dicatat");
                 setOpen(false);
+                onSelesai();
                 router.push(`/po/${r.id}`);
                 router.refresh();
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Gagal");
-              } finally {
-                setLoading(false);
               }
-            }}
+            })}
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : null} Simpan PO
           </Button>
@@ -194,13 +255,18 @@ export function CatatPoDialog({ penawaran, terpilih, tombol }: { penawaran: Pena
   );
 }
 
-type ItemPo = { id: number; description: string; qty: number; unit: string; unitPrice: number; unitCost: number; dikirim: number };
+type ItemPo = { id: number; description: string; qty: number; unit: string; unitPrice: number; unitCost: number; dikirim: number; dibeli?: number };
+export type SupplierPilihan = { id: number; name: string; contactPerson: string | null; phone: string | null; address: string | null };
 type Penerima = { name: string | null; company: string | null; address: string | null; phone: string | null };
 
-export function SuratJalanDialog({ poId, items, penerima }: { poId: number; items: ItemPo[]; penerima: Penerima }) {
+export const CatatPoDialog = denganFormSegar(CatatPoDialogForm, (p) => p.terpilih ?? null);
+
+type SuratJalanProps = { poId: number; items: ItemPo[]; penerima: Penerima };
+
+function SuratJalanDialogForm({ poId, items, penerima, onSelesai }: SuratJalanProps & { onSelesai: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim: kirimSekali } = useKirimSekali();
   const [date, setDate] = useState(hariIni());
   const [recipientName, setRecipientName] = useState(penerima.name ?? "");
   const [recipientCompany, setRecipientCompany] = useState(penerima.company ?? "");
@@ -282,11 +348,12 @@ export function SuratJalanDialog({ poId, items, penerima }: { poId: number; item
           </Isian>
         </div>
         <DialogFooter>
+          <Button variant="outline" className="w-full sm:w-auto" disabled={loading} onClick={() => setOpen(false)}>Batal</Button>
           <Button
             disabled={loading}
             className="w-full sm:w-auto"
-            onClick={async () => {
-              setLoading(true);
+            onClick={() => kirimSekali(async () => {
+              if (!(await tanyaSimpan("Buat surat jalan?"))) return;
               try {
                 await kirim(`/api/po/${poId}/surat-jalan`, "POST", {
                   date,
@@ -302,13 +369,12 @@ export function SuratJalanDialog({ poId, items, penerima }: { poId: number; item
                 });
                 toast.success("Surat jalan dibikin");
                 setOpen(false);
+                onSelesai();
                 router.refresh();
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Gagal");
-              } finally {
-                setLoading(false);
               }
-            }}
+            })}
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : null} Simpan surat jalan
           </Button>
@@ -318,26 +384,29 @@ export function SuratJalanDialog({ poId, items, penerima }: { poId: number; item
   );
 }
 
-type BarisHarga = { description: string; qty: string; unit: string; unitPrice: string };
+// Jumlah kirim awal = sisa yang belum dikirim; form ikut segar begitu data PO berubah (abis bikin surat jalan).
+export const SuratJalanDialog = denganFormSegar(SuratJalanDialogForm, (p) => [p.items, p.penerima]);
+
+type BarisHarga = { description: string; qty: string; unit: string; unitPrice: string; clientPoItemId?: number };
 
 function DaftarBarisHarga({ rows, setRows, labelHarga }: { rows: BarisHarga[]; setRows: (r: BarisHarga[]) => void; labelHarga: string }) {
   return (
     <div className="grid gap-2">
       {rows.map((r, n) => (
-        <div key={n} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-12 sm:items-end">
-          <Isian label="Barang" className="sm:col-span-5">
+        <div key={n} className="grid grid-cols-2 gap-2 rounded-lg border p-3 sm:grid-cols-12 sm:items-end">
+          <Isian label="Barang" className="col-span-2 sm:col-span-4">
             <Textarea rows={2} value={r.description} onChange={(e) => setRows(rows.map((x, i) => (i === n ? { ...x, description: e.target.value } : x)))} />
           </Isian>
           <Isian label="Jumlah" className="sm:col-span-2">
             <Input type="number" min={0} value={r.qty} onChange={(e) => setRows(rows.map((x, i) => (i === n ? { ...x, qty: e.target.value } : x)))} />
           </Isian>
-          <Isian label="Satuan" className="sm:col-span-1">
+          <Isian label="Satuan" className="sm:col-span-2">
             <Input value={r.unit} onChange={(e) => setRows(rows.map((x, i) => (i === n ? { ...x, unit: e.target.value } : x)))} />
           </Isian>
-          <Isian label={labelHarga} className="sm:col-span-3">
+          <Isian label={labelHarga} className="col-span-2 sm:col-span-3">
             <RupiahInput value={r.unitPrice} onChange={(v) => setRows(rows.map((x, i) => (i === n ? { ...x, unitPrice: v } : x)))} />
           </Isian>
-          <div className="sm:col-span-1 flex sm:justify-end">
+          <div className="col-span-2 flex justify-end sm:col-span-1">
             <Button type="button" variant="ghost" size="sm" className="text-rose-600" aria-label="Hapus baris" onClick={() => setRows(rows.filter((_, i) => i !== n))}>
               <Trash2 className="size-4" />
             </Button>
@@ -368,10 +437,14 @@ function Ringkasan({ rows, pajak }: { rows: BarisHarga[]; pajak: string }) {
   );
 }
 
-export function PoSupplierDialog({ poId, items }: { poId: number; items: ItemPo[] }) {
+type PoSupplierProps = { poId: number; items: ItemPo[]; suppliers?: SupplierPilihan[] };
+
+const samaNama = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
+
+function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupplierProps & { onSelesai: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim: kirimSekali } = useKirimSekali();
   const [supplierName, setSupplierName] = useState("");
   const [supplierContact, setSupplierContact] = useState("");
   const [supplierPhone, setSupplierPhone] = useState("");
@@ -381,9 +454,22 @@ export function PoSupplierDialog({ poId, items }: { poId: number; items: ItemPo[
   const [paymentTerms, setPaymentTerms] = useState("");
   const [taxPercent, setTaxPercent] = useState("11");
   const [notes, setNotes] = useState("");
+  // Bawaan: barang PO klien yang belum dibeli, sejumlah sisanya. Barang yang udah dibeli semua gak ikut.
   const [rows, setRows] = useState<BarisHarga[]>(() =>
-    items.map((i) => ({ description: i.description, qty: String(i.qty), unit: i.unit, unitPrice: i.unitCost ? String(i.unitCost) : "" })),
+    items
+      .filter((i) => i.qty - (i.dibeli ?? 0) > 0)
+      .map((i) => ({ description: i.description, qty: String(i.qty - (i.dibeli ?? 0)), unit: i.unit, unitPrice: i.unitCost ? String(i.unitCost) : "", clientPoItemId: i.id })),
   );
+  const supplierTerpilih = suppliers.find((s) => samaNama(s.name, supplierName));
+  const gantiSupplier = (nama: string) => {
+    setSupplierName(nama);
+    const s = suppliers.find((x) => samaNama(x.name, nama));
+    if (s) {
+      setSupplierContact(s.contactPerson ?? "");
+      setSupplierPhone(s.phone ?? "");
+      setSupplierAddress(s.address ?? "");
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -397,12 +483,22 @@ export function PoSupplierDialog({ poId, items }: { poId: number; items: ItemPo[
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>PO ke supplier</DialogTitle>
-          <DialogDescription>Barang & harga awal diambil dari PO klien (harga = modal di penawaran). Hapus barang yang gak dibeli ke supplier ini.</DialogDescription>
+          <DialogDescription>
+            Terbitkan PO ke supplier sebelum beli barang. Barang awal = barang PO klien yang belum dibeli (harga = modal di penawaran). Hapus barang yang gak dibeli ke supplier ini.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Isian label="Nama supplier" wajib>
-              <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} />
+              <Input value={supplierName} onChange={(e) => gantiSupplier(e.target.value)} list={`daftar-supplier-${poId}`} placeholder="Ketik atau pilih dari daftar" />
+              <datalist id={`daftar-supplier-${poId}`}>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.name} />
+                ))}
+              </datalist>
+              <p className="text-xs text-muted-foreground">
+                {supplierName.trim() ? (supplierTerpilih ? "Dari daftar supplier, kontaknya udah diisi." : "Supplier baru, otomatis masuk daftar supplier.") : `${suppliers.length} supplier di daftar.`}
+              </p>
             </Isian>
             <Isian label="Kontak (Up.)">
               <Input value={supplierContact} onChange={(e) => setSupplierContact(e.target.value)} />
@@ -423,6 +519,9 @@ export function PoSupplierDialog({ poId, items }: { poId: number; items: ItemPo[
               <Textarea rows={2} value={supplierAddress} onChange={(e) => setSupplierAddress(e.target.value)} />
             </Isian>
           </div>
+          {items.length > 0 && rows.every((r) => !r.clientPoItemId) && items.every((i) => i.qty - (i.dibeli ?? 0) <= 0) ? (
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Semua barang PO ini udah dibeli. Tambah barang manual kalau memang perlu beli lagi.</p>
+          ) : null}
           <DaftarBarisHarga rows={rows} setRows={setRows} labelHarga="Harga beli satuan" />
           <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
             <Isian label="PPN (%)">
@@ -435,22 +534,22 @@ export function PoSupplierDialog({ poId, items }: { poId: number; items: ItemPo[
           </Isian>
         </div>
         <DialogFooter>
+          <Button variant="outline" className="w-full sm:w-auto" disabled={loading} onClick={() => setOpen(false)}>Batal</Button>
           <Button
             disabled={loading}
             className="w-full sm:w-auto"
-            onClick={async () => {
-              setLoading(true);
+            onClick={() => kirimSekali(async () => {
+              if (!(await tanyaSimpan("Buat PO supplier?"))) return;
               try {
                 await kirim(`/api/po/${poId}/supplier`, "POST", { supplierName, supplierContact, supplierPhone, supplierAddress, date, expectedDate, paymentTerms, notes, taxPercent, items: rows });
                 toast.success("PO supplier dibikin");
                 setOpen(false);
+                onSelesai();
                 router.refresh();
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Gagal");
-              } finally {
-                setLoading(false);
               }
-            }}
+            })}
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : null} Simpan PO supplier
           </Button>
@@ -460,22 +559,20 @@ export function PoSupplierDialog({ poId, items }: { poId: number; items: ItemPo[
   );
 }
 
-export function TagihanDariPoDialog({
-  po,
-  items,
-  bawaan,
-  penerima,
-  sisaTagih,
-}: {
+export const PoSupplierDialog = denganFormSegar(PoSupplierDialogForm, (p) => [p.items, p.suppliers?.length ?? 0]);
+
+type TagihanDariPoProps = {
   po: { id: number; clientId: number; projectId: number | null; quotationId: number; poNumber: string };
   items: ItemPo[];
   bawaan: { subject: string | null; paymentMethod: string | null; taxPercent: number; dueDays: number; signatoryName: string | null; signatoryTitle: string | null };
   penerima: Penerima;
   sisaTagih: number;
-}) {
+};
+
+function TagihanDariPoDialogForm({ po, items, bawaan, penerima, sisaTagih, onSelesai }: TagihanDariPoProps & { onSelesai: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim: kirimSekali } = useKirimSekali();
   const [date, setDate] = useState(hariIni());
   const [dueDate, setDueDate] = useState(tambahHari(hariIni(), bawaan.dueDays || 14));
   const [taxPercent, setTaxPercent] = useState(String(bawaan.taxPercent ?? 11));
@@ -524,11 +621,12 @@ export function TagihanDariPoDialog({
           ) : null}
         </div>
         <DialogFooter>
+          <Button variant="outline" className="w-full sm:w-auto" disabled={loading} onClick={() => setOpen(false)}>Batal</Button>
           <Button
             disabled={loading}
             className="w-full sm:w-auto"
-            onClick={async () => {
-              setLoading(true);
+            onClick={() => kirimSekali(async () => {
+              if (!(await tanyaSimpan("Buat tagihan dari PO ini?"))) return;
               try {
                 await kirim("/api/invoices", "POST", {
                   clientId: po.clientId,
@@ -551,13 +649,12 @@ export function TagihanDariPoDialog({
                 });
                 toast.success("Tagihan dibikin");
                 setOpen(false);
+                onSelesai();
                 router.refresh();
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Gagal");
-              } finally {
-                setLoading(false);
               }
-            }}
+            })}
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : null} Simpan tagihan
           </Button>
@@ -566,3 +663,5 @@ export function TagihanDariPoDialog({
     </Dialog>
   );
 }
+
+export const TagihanDariPoDialog = denganFormSegar(TagihanDariPoDialogForm, (p) => [p.items, p.bawaan, p.penerima, p.sisaTagih]);

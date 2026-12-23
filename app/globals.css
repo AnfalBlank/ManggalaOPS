@@ -49,38 +49,40 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #1D4ED8;
-  --primary-foreground: oklch(0.985 0 0);
+  /* Kanvas abu kebiruan, kartu putih, tinta navy: biru Manggala tetap jadi warna merek. */
+  --background: #f3f5f9;
+  --foreground: #101a33;
+  --card: #ffffff;
+  --card-foreground: #101a33;
+  --popover: #ffffff;
+  --popover-foreground: #101a33;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
   --secondary: #7C3AED;
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted: #eef1f6;
+  --muted-foreground: #5a6478;
   --accent: #7C3AED;
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: #e2e6ee;
+  --input: #d7dce6;
+  --ring: #1d4ed8;
+  /* Warna grafik (urutan tetap, sudah lolos cek buta warna). */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --radius: 0.75rem;
+  --sidebar: #0b1530;
+  --sidebar-foreground: #c9d2e3;
+  --sidebar-primary: #5aa9f5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 0.07);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #5aa9f5;
 }
 
 .dark {
@@ -127,10 +129,37 @@
   html {
     @apply font-sans;
   }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
 }
 
-/* HP: tombol & isian minimal 40 px biar gampang dipencet. Laptop gak berubah. */
-@media (max-width: 767px) {
+/* Panel putih standar (wadah tabel, laporan, dll). */
+@utility surface {
+  border-radius: calc(var(--radius) * 1.4);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  box-shadow: 0 1px 2px rgb(16 26 51 / 0.04);
+}
+
+/* Judul halaman: satu gaya buat semua halaman. */
+@utility page-title {
+  font-size: 1.625rem;
+  line-height: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* HP, tablet & layar sentuh: tombol & isian minimal 40 px biar gampang dipencet. Laptop pakai mouse gak berubah. */
+@media (max-width: 1023px), (pointer: coarse) {
   main :is(button, a[data-slot="button"]):not([role="checkbox"]):not([role="switch"]),
   [data-slot="select-trigger"] {
     min-height: 2.5rem;
@@ -141,8 +170,8 @@
   }
 }
 
-/* Tabel jadi kartu di HP: tiap baris = kartu, judul kolom (data-label) di kiri nilainya. */
-@media (max-width: 767px) {
+/* Tabel jadi kartu di HP & tablet (< 1280 px): tiap baris = kartu, judul kolom (data-label) di kiri nilainya. */
+@media (max-width: 1279px) {
   table[data-kartu="hp"] {
     min-width: 0 !important;
     width: 100% !important;
@@ -244,12 +273,31 @@
     display: none;
   }
 }
-/* Laptop lebar: tabel muat tanpa geser, tombol aksi turun baris kalau gak muat. */
+/* Tablet 8" & 13" (640-1279 px): kartu disusun 2 kolom biar gak boros tempat. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  table[data-kartu="hp"] > tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+  }
+  table[data-kartu="hp"] > tbody > tr {
+    margin-bottom: 0;
+  }
+  /* Pesan "belum ada data" tetap selebar penuh. */
+  table[data-kartu="hp"] > tbody > tr:has(> td:only-child) {
+    grid-column: 1 / -1;
+  }
+  table[data-kartu="hp"] > tfoot {
+    margin-top: 0.75rem;
+  }
+}
+/* Laptop & layar lebar (>= 1280 px): isi sel boleh turun baris biar tabel muat tanpa geser. */
 @media (min-width: 1280px) {
   table[data-kartu="hp"] > tbody > tr > td:last-child:has(button, a[data-slot="button"]) > div {
     flex-wrap: wrap;
     justify-content: flex-end;
-    min-width: 12rem;
+    min-width: 9rem;
   }
   table[data-kartu="hp"] > tbody > tr > td {
     white-space: normal;

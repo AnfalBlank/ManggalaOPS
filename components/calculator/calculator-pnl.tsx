@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowDownCircle, ArrowUpCircle, Calculator, FolderOpen, Loader2, Save, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 type EstimationRow = {
   id: number;
@@ -116,6 +116,7 @@ export function CalculatorPnL() {
       toast.error("Nama estimasi wajib diisi");
       return;
     }
+    if (!(await tanyaSimpan(editingId !== null ? "Simpan perubahan estimasi?" : "Simpan estimasi baru?"))) return;
     try {
       setSaving(true);
       const isUpdate = editingId !== null;
@@ -173,7 +174,7 @@ export function CalculatorPnL() {
     setSellIncludePpn(est.sellIncludePpn);
     setPpnRate(est.ppnRate);
     setEditingId(est.id);
-    toast.success(`Lagi ngubah "${est.name}". Klik "Simpan perubahan" kalau sudah.`);
+    toast.info(`Lagi ngubah "${est.name}". Klik "Simpan perubahan" kalau sudah.`);
   };
 
   const handleNewEstimation = () => {
@@ -212,214 +213,106 @@ export function CalculatorPnL() {
     setter(Number(normalized));
   };
 
+  const kolomHarga = (judul: string, ikon: React.ReactNode, nilai: number | "", ubah: ReturnType<typeof handleNumberChange>, termasuk: boolean, setTermasuk: (v: boolean) => void, catatan: string | null) => (
+    <div className="grid content-start gap-2 rounded-lg border bg-muted/30 p-4">
+      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">{ikon} {judul}</div>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
+        <Input type="text" inputMode="numeric" placeholder="0" aria-label={`${judul} per unit`} className="bg-card pl-9 text-right text-base font-semibold tabular-nums" value={formatNumberInput(nilai)} onChange={ubah} />
+      </div>
+      <label className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
+        <input type="checkbox" className="size-4 rounded border-input accent-[var(--primary)]" checked={termasuk} onChange={(e) => setTermasuk(e.target.checked)} />
+        Sudah termasuk PPN {vPpnRate}%
+      </label>
+      {catatan ? <p className="text-xs text-muted-foreground">{catatan}</p> : null}
+    </div>
+  );
+
+  const baris = (label: string, nilai: string, kelas = "") => (
+    <div className="flex items-baseline justify-between gap-3 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={`font-medium tabular-nums ${kelas}`}>{nilai}</span>
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid gap-5">
+      <div className="grid items-start gap-5 lg:grid-cols-5">
         {/* ============== INPUT ============== */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Calculator className="size-5 text-primary" /> Form Transaksi</CardTitle>
-            <CardDescription>Masukkan detail harga beli, harga jual, dan kuantitas. Centang opsi PPN sesuai harga yang kamu input.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>Nama estimasi (proyek)</Label>
-              <Input
-                type="text"
-                placeholder="Misal: Proyek Pengadaan Laptop Dinas"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
+        <section className="surface grid gap-4 p-4 md:p-5 lg:col-span-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground"><Calculator className="size-4 text-primary" /> {editingId !== null ? "Ubah estimasi" : "Estimasi baru"}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Isi harga per unit. Centang PPN kalau harga yang kamu ketik sudah termasuk PPN.</p>
             </div>
+            {editingId !== null ? <Button variant="outline" size="sm" onClick={handleNewEstimation}>Mulai baru</Button> : null}
+          </div>
 
-            <div className="rounded-lg border p-4 space-y-3 bg-rose-50/30">
-              <div className="flex items-center gap-2 text-sm font-semibold text-rose-700">
-                <ArrowUpCircle className="size-4" /> Harga beli (dari supplier)
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs">Harga beli per unit</Label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={formatNumberInput(buyPrice)}
-                  onChange={handleNumberChange(setBuyPrice)}
-                />
-                <label className="flex items-center space-x-2 text-xs text-muted-foreground cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    className="rounded border-input bg-background w-4 h-4"
-                    checked={buyIncludePpn}
-                    onChange={(e) => setBuyIncludePpn(e.target.checked)}
-                  />
-                  <span>Harga sudah termasuk PPN ({vPpnRate}%)</span>
-                </label>
-                {vBuy > 0 ? (
-                  <p className="text-[11px] text-muted-foreground italic">
-                    {buyIncludePpn
-                      ? `DPP (tanpa PPN): ${formatRupiah(c.dppBuyUnit)} • Total bayar ke supplier: ${formatRupiah(c.grossBuyUnit)}`
-                      : `Total bayar ke supplier (+ PPN): ${formatRupiah(c.grossBuyUnit)}`}
-                  </p>
-                ) : null}
-              </div>
-            </div>
+          <div className="grid gap-1.5">
+            <Label>Nama estimasi</Label>
+            <Input type="text" placeholder="Misal: Pengadaan laptop dinas" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
 
-            <div className="rounded-lg border p-4 space-y-3 bg-emerald-50/30">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
-                <ArrowDownCircle className="size-4" /> Harga jual (ke klien)
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs">Harga jual per unit</Label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={formatNumberInput(sellPrice)}
-                  onChange={handleNumberChange(setSellPrice)}
-                />
-                <label className="flex items-center space-x-2 text-xs text-muted-foreground cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    className="rounded border-input bg-background w-4 h-4"
-                    checked={sellIncludePpn}
-                    onChange={(e) => setSellIncludePpn(e.target.checked)}
-                  />
-                  <span>Harga sudah termasuk PPN ({vPpnRate}%)</span>
-                </label>
-                {vSell > 0 ? (
-                  <p className="text-[11px] text-muted-foreground italic">
-                    {sellIncludePpn
-                      ? `DPP (tanpa PPN): ${formatRupiah(c.dppSellUnit)} • Total tagih ke klien: ${formatRupiah(c.grossSellUnit)}`
-                      : `Total tagih ke klien (+ PPN): ${formatRupiah(c.grossSellUnit)}`}
-                  </p>
-                ) : null}
-              </div>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {kolomHarga("Harga beli", <ArrowUpCircle className="size-4 text-[#b42318]" />, buyPrice, handleNumberChange(setBuyPrice), buyIncludePpn, setBuyIncludePpn,
+              vBuy > 0 ? (buyIncludePpn ? `DPP ${formatRupiah(c.dppBuyUnit)}, bayar ke supplier ${formatRupiah(c.grossBuyUnit)}` : `Bayar ke supplier (+PPN) ${formatRupiah(c.grossBuyUnit)}`) : "Dari supplier, per unit")}
+            {kolomHarga("Harga jual", <ArrowDownCircle className="size-4 text-[#006c10]" />, sellPrice, handleNumberChange(setSellPrice), sellIncludePpn, setSellIncludePpn,
+              vSell > 0 ? (sellIncludePpn ? `DPP ${formatRupiah(c.dppSellUnit)}, tagih ke klien ${formatRupiah(c.grossSellUnit)}` : `Tagih ke klien (+PPN) ${formatRupiah(c.grossSellUnit)}`) : "Ke klien, per unit")}
+          </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Jumlah (qty)</Label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="1"
-                  value={formatNumberInput(qty)}
-                  onChange={handleNumberChange(setQty)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Tarif PPN (%)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={ppnRate}
-                  onChange={(e) => setPpnRate(e.target.value ? Number(e.target.value) : "")}
-                />
-              </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <Label>Jumlah (qty)</Label>
+              <Input type="text" inputMode="numeric" placeholder="1" className="tabular-nums" value={formatNumberInput(qty)} onChange={handleNumberChange(setQty)} />
             </div>
-          </CardContent>
-        </Card>
+            <div className="grid gap-1.5">
+              <Label>Tarif PPN (%)</Label>
+              <Input type="number" step="0.01" value={ppnRate} onChange={(e) => setPpnRate(e.target.value ? Number(e.target.value) : "")} />
+            </div>
+          </div>
+        </section>
 
         {/* ============== OUTPUT ============== */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Ringkasan untung-rugi</CardTitle>
-            <CardDescription>
-              Hitungan margin dan PPN. Untung dihitung dari DPP (harga tanpa PPN), sesuai aturan pajak.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            {/* CASH FLOW BLOCK — what user actually pays/receives */}
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Arus kas (total)</div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-600">Uang keluar: bayar supplier</span>
-                <span className="font-medium text-rose-600">{formatRupiah(c.totalGrossBuy)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-600">Uang masuk: terima dari klien</span>
-                <span className="font-medium text-emerald-600">{formatRupiah(c.totalGrossSell)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-600">Setor PPN ke negara</span>
-                <span className={`font-medium ${c.ppnDisetor >= 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                  {c.ppnDisetor >= 0 ? formatRupiah(c.ppnDisetor) : `(restitusi ${formatRupiah(Math.abs(c.ppnDisetor))})`}
-                </span>
-              </div>
-              <div className="h-px bg-slate-200 my-2" />
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-slate-800">Untung bersih</span>
-                <span className={`font-bold text-lg ${c.profit > 0 ? "text-emerald-600" : c.profit < 0 ? "text-rose-600" : "text-slate-800"}`}>
-                  {formatRupiah(c.profit)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center text-xs text-slate-500">
-                <span>Margin terhadap penjualan (DPP)</span>
-                <span className={`font-medium ${c.profit > 0 ? "text-emerald-600" : c.profit < 0 ? "text-rose-600" : ""}`}>
-                  {c.marginPct.toFixed(2)}%
-                </span>
-              </div>
-            </div>
+        <section aria-live="polite" className="surface grid gap-4 p-4 md:p-5 lg:sticky lg:top-20 lg:col-span-2">
+          <div className={`rounded-lg p-4 ${c.profit < 0 ? "bg-[#fdecec]" : "bg-[#0b1530] text-white"}`}>
+            <div className={`text-sm ${c.profit < 0 ? "text-[#b42318]" : "text-white/70"}`}>{c.profit < 0 ? "Rugi bersih" : "Untung bersih"}</div>
+            <div className={`text-3xl font-bold tracking-tight tabular-nums ${c.profit < 0 ? "text-[#b42318]" : ""}`}>{formatRupiah(c.profit)}</div>
+            <div className={`mt-1 text-sm ${c.profit < 0 ? "text-[#b42318]" : "text-white/70"}`}>Margin {c.marginPct.toFixed(1)}% dari harga jual tanpa PPN</div>
+          </div>
 
-            {/* TAX BREAKDOWN */}
-            <div className="rounded-lg border border-blue-100 bg-blue-50 p-4 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-blue-700">Rincian PPN</div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-600">PPN Masukan (dari pembelian)</span>
-                <span className="font-medium text-slate-700">{formatRupiah(c.ppnMasukan)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-600">PPN Keluaran (dari penjualan)</span>
-                <span className="font-medium text-slate-700">{formatRupiah(c.ppnKeluaran)}</span>
-              </div>
-              <div className="h-px bg-blue-200 my-2" />
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-blue-800">PPN yang harus disetor</span>
-                <span className="font-bold text-blue-800">{formatRupiah(c.ppnDisetor)}</span>
-              </div>
-              {c.ppnDisetor < 0 && (
-                <div className="text-xs text-blue-600 italic">PPN Masukan {`>`} Keluaran → bisa direstitusi/dikompensasi.</div>
-              )}
-            </div>
+          <div className="grid gap-2">
+            <h3 className="text-sm font-semibold text-foreground">Arus kas</h3>
+            {baris("Terima dari klien", formatRupiah(c.totalGrossSell))}
+            {baris("Bayar ke supplier", `− ${formatRupiah(c.totalGrossBuy)}`)}
+            {baris(c.ppnDisetor >= 0 ? "Setor PPN ke negara" : "PPN lebih bayar", c.ppnDisetor >= 0 ? `− ${formatRupiah(c.ppnDisetor)}` : `+ ${formatRupiah(Math.abs(c.ppnDisetor))}`)}
+          </div>
 
-            {/* DPP DETAIL — for tax docs */}
-            <div className="rounded-lg border bg-muted/20 p-4 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Detail DPP (dasar pengenaan pajak)</div>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <div className="text-slate-500">DPP Beli per unit</div>
-                  <div className="font-semibold">{formatRupiah(c.dppBuyUnit)}</div>
-                </div>
-                <div>
-                  <div className="text-slate-500">DPP Jual per unit</div>
-                  <div className="font-semibold">{formatRupiah(c.dppSellUnit)}</div>
-                </div>
-                <div>
-                  <div className="text-slate-500">Total DPP Beli</div>
-                  <div className="font-semibold">{formatRupiah(c.totalDppBuy)}</div>
-                </div>
-                <div>
-                  <div className="text-slate-500">Total DPP Jual</div>
-                  <div className="font-semibold">{formatRupiah(c.totalDppSell)}</div>
-                </div>
-              </div>
+          <div className="grid gap-2 border-t pt-4">
+            <h3 className="text-sm font-semibold text-foreground">PPN</h3>
+            {baris("PPN keluaran (dari jual)", formatRupiah(c.ppnKeluaran))}
+            {baris("PPN masukan (dari beli, pengurang)", `− ${formatRupiah(c.ppnMasukan)}`)}
+            <div className="flex items-baseline justify-between gap-3 rounded-md bg-muted/60 px-2.5 py-1.5 text-sm font-semibold">
+              <span>{c.ppnDisetor >= 0 ? "Harus disetor" : "Bisa dikompensasi"}</span>
+              <span className="tabular-nums">{formatRupiah(Math.abs(c.ppnDisetor))}</span>
             </div>
+          </div>
 
-            <div className="flex gap-2">
-              {editingId !== null ? (
-                <Button variant="outline" onClick={handleNewEstimation} className="flex-1">
-                  Estimasi baru
-                </Button>
-              ) : null}
-              <Button onClick={handleSave} disabled={saving} className="flex-1">
-                {saving ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Save className="size-4 mr-2" />}
-                {editingId !== null ? "Simpan perubahan" : "Simpan estimasi"}
-              </Button>
+          <details className="group border-t pt-3 text-sm">
+            <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">Rincian DPP (dasar pengenaan pajak)</summary>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+              <div><div className="text-muted-foreground">DPP beli per unit</div><div className="font-semibold tabular-nums">{formatRupiah(c.dppBuyUnit)}</div></div>
+              <div><div className="text-muted-foreground">DPP jual per unit</div><div className="font-semibold tabular-nums">{formatRupiah(c.dppSellUnit)}</div></div>
+              <div><div className="text-muted-foreground">Total DPP beli</div><div className="font-semibold tabular-nums">{formatRupiah(c.totalDppBuy)}</div></div>
+              <div><div className="text-muted-foreground">Total DPP jual</div><div className="font-semibold tabular-nums">{formatRupiah(c.totalDppSell)}</div></div>
             </div>
-          </CardContent>
-        </Card>
+          </details>
+
+          <Button onClick={handleSave} disabled={saving} className="w-full">
+            {saving ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Save className="size-4 mr-2" />}
+            {editingId !== null ? "Simpan perubahan" : "Simpan estimasi"}
+          </Button>
+        </section>
       </div>
-
       {/* ============== HISTORY ============== */}
       <Card>
         <CardHeader>
@@ -440,7 +333,7 @@ export function CalculatorPnL() {
               {estimations.map((est) => {
                 const ec = compute(est.buyPrice, est.sellPrice, est.qty, est.ppnRate, est.buyIncludePpn, est.sellIncludePpn);
                 return (
-                  <div key={est.id} className="p-4 rounded-lg border flex flex-col justify-between hover:border-primary/50 transition-colors">
+                  <div key={est.id} className={`p-4 rounded-lg border flex flex-col justify-between transition-colors ${editingId === est.id ? "border-primary ring-1 ring-primary/30" : "hover:border-primary/50"}`}>
                     <div className="space-y-1 mb-3">
                       <h4 className="font-semibold text-sm line-clamp-2 min-h-[2.5em]" title={est.name}>{est.name}</h4>
                       <p className="text-[11px] text-muted-foreground">Qty {est.qty} · PPN {est.ppnRate}%</p>
@@ -450,7 +343,7 @@ export function CalculatorPnL() {
                       <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t text-[11px]">
                         <div>
                           <p className="text-muted-foreground">Untung bersih</p>
-                          <p className={`font-semibold text-sm ${ec.profit > 0 ? "text-emerald-600" : ec.profit < 0 ? "text-rose-600" : ""}`}>
+                          <p className={`font-semibold text-sm tabular-nums ${ec.profit < 0 ? "text-[#b42318]" : "text-foreground"}`}>
                             {formatRupiah(ec.profit)}
                           </p>
                         </div>

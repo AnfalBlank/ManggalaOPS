@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 import { DetailDialog, formatDateSafe } from "@/components/forms/entity-detail-dialogs";
 import { Button } from "@/components/ui/button";
@@ -84,6 +84,7 @@ function UserDialog({ user }: { user?: UserRow }) {
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
           <Button disabled={loading || !canSubmit} onClick={async () => {
+            if (!(await tanyaSimpan(isCreate ? "Tambah pengguna baru?" : "Simpan perubahan pengguna?"))) return;
             try {
               setLoading(true);
               await send(isCreate ? "/api/users" : `/api/users/${user.id}`, isCreate ? "POST" : "PATCH", { name, email, role, password: password || undefined });

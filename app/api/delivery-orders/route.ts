@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/auth";
 import { getDeliveryOrders } from "@/lib/data-delivery";
 import { createNotification } from "@/lib/notifications";
 import { ambilNomor } from "@/lib/nomor-dokumen";
+import { cekSuratJalanTagihan } from "@/lib/cegah-dobel";
 
 export async function GET() {
   try {
@@ -46,6 +47,10 @@ export async function POST(request: NextRequest) {
     if (quotationId) {
       const po = await db.query.clientPos.findFirst({ where: eq(clientPos.quotationId, quotationId) });
       ensure(!po, `Penawaran ini udah punya PO ${po?.poNumber ?? ""}. Bikin surat jalan dari halaman PO biar sisa barang kehitung.`);
+    }
+    if (projectId) {
+      const po = await db.query.clientPos.findFirst({ where: eq(clientPos.projectId, projectId) });
+      ensure(!po, `Proyek ini punya PO ${po?.poNumber ?? ""}. Bikin surat jalan dari halaman PO biar sisa barang kehitung.`);
     }
 
     const newId = await db.transaction(async (tx) => {
@@ -85,6 +90,9 @@ export async function POST(request: NextRequest) {
         serialNumber: nullableTrim(item.serialNumber, 200),
         notes: nullableTrim(item.notes, 500),
       })));
+
+      // Dicek setelah ditulis (masih di transaksi): 1 tagihan gak boleh dapet 2 surat jalan aktif.
+      if (invoiceId) await cekSuratJalanTagihan(tx, invoiceId);
 
       return createdId;
     });

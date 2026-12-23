@@ -41,12 +41,12 @@ export function RingkasanKeuangan({ data }: { data: Data }) {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border bg-white p-5 shadow-sm">
+        <div className="surface p-5">
           <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><ArrowUpCircle className="size-4 text-emerald-600" /> Uang masuk</div>
           <div className="mt-2 text-2xl font-bold text-emerald-700">{formatCurrency(data.uangMasuk)}</div>
           <p className="mt-1 text-xs text-muted-foreground">{data.jumlahPembayaran} pembayaran dari klien</p>
         </div>
-        <div className="rounded-2xl border bg-white p-5 shadow-sm">
+        <div className="surface p-5">
           <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><ArrowDownCircle className="size-4 text-rose-600" /> Uang keluar</div>
           <div className="mt-2 text-2xl font-bold text-rose-700">{formatCurrency(data.uangKeluar)}</div>
           <p className="mt-1 text-xs text-muted-foreground">{data.jumlahPengeluaran} pengeluaran tercatat</p>
@@ -60,7 +60,7 @@ export function RingkasanKeuangan({ data }: { data: Data }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border bg-white p-5 shadow-sm">
+      <div className="surface p-5">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Clock className="size-4 text-amber-600" /> Piutang (belum dibayar klien)</div>

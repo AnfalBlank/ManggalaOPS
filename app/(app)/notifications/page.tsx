@@ -1,6 +1,7 @@
 import { desc, eq, isNull, or } from "drizzle-orm";
 
 import { PageWrapper } from "@/components/layout/page-wrapper";
+import { PageHeader } from "@/components/layout/page-header";
 import { NotificationsHistory } from "@/components/notifications/notifications-history";
 import { ErrorState } from "@/components/ui/state";
 import { db } from "@/db";
@@ -27,10 +28,7 @@ export default async function NotificationsPage() {
 
     return (
       <PageWrapper>
-        <div className="mb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">Notifikasi</h1>
-          <p className="text-muted-foreground mt-1">Riwayat notifikasi sistem (200 terbaru).</p>
-        </div>
+        <PageHeader title="Notifikasi" description={<>Riwayat notifikasi sistem (200 terbaru).</>} />
         <NotificationsHistory items={items.map((item) => ({
           id: item.id,
           title: item.title,

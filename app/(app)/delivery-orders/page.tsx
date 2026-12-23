@@ -4,6 +4,7 @@ import { RoleGuard } from "@/components/auth/guard";
 import { ClickableStatCard } from "@/components/cards/clickable-stat-card";
 import { DeliveryOrdersTable } from "@/components/delivery/delivery-order-table";
 import { DeliveryOrderDialog } from "@/components/forms/delivery-order-dialogs";
+import { PageHeader } from "@/components/layout/page-header";
 import { PageWrapper } from "@/components/layout/page-wrapper";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { getProjects } from "@/lib/data";
@@ -42,21 +43,19 @@ export default async function DeliveryOrdersPage({ searchParams }: { searchParam
     return (
       <PageWrapper>
         <RoleGuard allow={["admin", "sales", "finance", "project_manager"]}>
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">Surat Jalan</h1>
-              <p className="text-muted-foreground mt-1">
-                Bikin dan pantau surat jalan pengiriman barang ke klien.
-              </p>
-            </div>
-            <DeliveryOrderDialog
-              clients={clients}
-              projects={projectOptions}
-              invoices={invoiceOptions}
-              defaultSignatoryName={settings.defaultSignatoryName}
-              defaultSignatoryTitle={settings.defaultSignatoryTitle}
-            />
-          </div>
+          <PageHeader
+            title="Surat jalan"
+            description="Bikin dan pantau surat jalan pengiriman barang ke klien."
+            actions={
+              <DeliveryOrderDialog
+                clients={clients}
+                projects={projectOptions}
+                invoices={invoiceOptions}
+                defaultSignatoryName={settings.defaultSignatoryName}
+                defaultSignatoryTitle={settings.defaultSignatoryTitle}
+              />
+            }
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <ClickableStatCard
@@ -85,7 +84,7 @@ export default async function DeliveryOrdersPage({ searchParams }: { searchParam
             />
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm border border-border p-4 md:p-6">
+          <div className="surface p-4 md:p-5">
             {deliveries.length === 0 ? (
               <EmptyState
                 title="Belum ada surat jalan"

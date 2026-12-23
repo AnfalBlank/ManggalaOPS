@@ -1,7 +1,7 @@
 import { desc, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { accounts, clientPos, clients, expenses, journalEntries, journals, supplierPos, users } from "@/db/schema";
+import { accounts, clientPos, clients, expenses, journalEntries, journals, supplierPos, suppliers, users } from "@/db/schema";
 import { getFinanceSummary } from "@/lib/business";
 import { getAccountMapping } from "@/lib/account-mapping";
 import { nomorDokumen } from "@/lib/nomor-dokumen";
@@ -10,7 +10,7 @@ export async function getFinanceOverviewData() {
   const mapping = await getAccountMapping();
   const paymentAccountCodes = [mapping.cash, mapping.bankMandiri, mapping.bankBca];
 
-  const [summary, recentExpenses, accountRows, projectRows, poRows, supRows] = await Promise.all([
+  const [summary, recentExpenses, accountRows, projectRows, poRows, supRows, supplierRows] = await Promise.all([
     getFinanceSummary(),
     db
       .select({
@@ -30,9 +30,12 @@ export async function getFinanceOverviewData() {
         clientPoId: expenses.clientPoId,
         supplierPoId: expenses.supplierPoId,
         receiptUrl: expenses.receiptUrl,
+        supplierId: expenses.supplierId,
+        supplierName: suppliers.name,
       })
       .from(expenses)
       .leftJoin(accounts, eq(expenses.paymentAccountCode, accounts.code))
+      .leftJoin(suppliers, eq(expenses.supplierId, suppliers.id))
       .orderBy(desc(expenses.id)),
     db
       .select({
@@ -52,6 +55,7 @@ export async function getFinanceOverviewData() {
       .innerJoin(clients, eq(clientPos.clientId, clients.id))
       .orderBy(desc(clientPos.id)),
     db.select({ id: supplierPos.id, nomor: supplierPos.nomor, date: supplierPos.date, clientPoId: supplierPos.clientPoId, supplierName: supplierPos.supplierName }).from(supplierPos).orderBy(desc(supplierPos.id)),
+    db.select({ id: suppliers.id, name: suppliers.name }).from(suppliers).orderBy(suppliers.name),
   ]);
 
   return {
@@ -61,6 +65,7 @@ export async function getFinanceOverviewData() {
     projects: projectRows,
     poKlien: poRows,
     poSupplier: supRows.map(({ nomor, date, ...s }) => ({ ...s, code: nomorDokumen("PO", s.id, nomor, date) })),
+    suppliers: supplierRows,
   };
 }
 

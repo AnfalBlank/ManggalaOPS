@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, Loader2, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, konfirmasi } from "@/components/ui/notifikasi";
 
 import { Button } from "@/components/ui/button";
 import { buatPoSupplierPdf, type Kop } from "@/lib/dokumen-pdf";
@@ -87,7 +87,10 @@ export function AksiPoSupplier({ id, status }: { id: number; status: string }) {
         nilai={status}
         pilihan={["Draft", "Dikirim ke supplier", "Barang diterima", "Batal"]}
         disabled={loading}
-        onUbah={(s) => jalan(() => kirim(`/api/po-supplier/${id}`, "PATCH", { status: s }), "Status PO supplier diubah")}
+        onUbah={async (s) => {
+          if (await konfirmasi({ judul: `Ubah status jadi "${labelStatus(s)}"?`, pesan: "Status PO supplier ini akan diganti.", teksYa: "Ya, ubah" }))
+            jalan(() => kirim(`/api/po-supplier/${id}`, "PATCH", { status: s }), "Status PO supplier diubah");
+        }}
       />
       {status === "Draft" ? (
         <Button
@@ -96,8 +99,9 @@ export function AksiPoSupplier({ id, status }: { id: number; status: string }) {
           className="text-rose-600 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0"
           aria-label="Hapus PO supplier"
           disabled={loading}
-          onClick={() => {
-            if (confirm("Hapus PO supplier ini?")) jalan(() => kirim(`/api/po-supplier/${id}`, "DELETE"), "PO supplier dihapus");
+          onClick={async () => {
+            if (await konfirmasi({ judul: "Hapus PO supplier ini?", pesan: "PO supplier yang masih draf ini dihapus permanen.", teksYa: "Ya, hapus", bahaya: true }))
+              jalan(() => kirim(`/api/po-supplier/${id}`, "DELETE"), "PO supplier dihapus");
           }}
         >
           <Trash2 className="size-4" />
@@ -115,9 +119,13 @@ export function AksiPo({ id, ditutup, bisaDihapus }: { id: number; ditutup: bool
       <Button
         variant="outline"
         disabled={loading}
-        onClick={() => {
-          const pesan = ditutup ? "Buka lagi PO ini?" : "Tutup PO ini? PO yang ditutup dianggap selesai walau ada tahap yang belum beres.";
-          if (confirm(pesan)) jalan(() => kirim(`/api/po/${id}`, "PATCH", { closed: !ditutup }), ditutup ? "PO dibuka lagi" : "PO ditutup");
+        onClick={async () => {
+          const ya = await konfirmasi(
+            ditutup
+              ? { judul: "Buka lagi PO ini?", pesan: "PO kembali aktif dan bisa diproses lagi.", teksYa: "Ya, buka lagi" }
+              : { judul: "Tutup PO ini?", pesan: "PO yang ditutup dianggap selesai walau ada tahap yang belum beres.", teksYa: "Ya, tutup PO" },
+          );
+          if (ya) jalan(() => kirim(`/api/po/${id}`, "PATCH", { closed: !ditutup }), ditutup ? "PO dibuka lagi" : "PO ditutup");
         }}
       >
         {ditutup ? "Buka lagi" : "Tutup PO"}
@@ -128,7 +136,7 @@ export function AksiPo({ id, ditutup, bisaDihapus }: { id: number; ditutup: bool
           className="text-rose-600"
           disabled={loading}
           onClick={async () => {
-            if (!confirm("Hapus PO ini? Penawarannya tetap berstatus diterima.")) return;
+            if (!(await konfirmasi({ judul: "Hapus PO ini?", pesan: "PO dihapus permanen. Penawarannya tetap berstatus diterima.", teksYa: "Ya, hapus", bahaya: true }))) return;
             try {
               await kirim(`/api/po/${id}`, "DELETE");
               toast.success("PO dihapus");

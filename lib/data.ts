@@ -224,6 +224,8 @@ export async function getInvoices(): Promise<InvoiceListItem[]> {
       projectId: invoices.projectId,
       projectName: projects.name,
       quotationId: invoices.quotationId,
+      quotationNomor: quotations.nomor,
+      quotationDate: quotations.date,
       clientPoId: invoices.clientPoId,
       clientPoNumber: clientPos.poNumber,
       date: invoices.date,
@@ -249,6 +251,7 @@ export async function getInvoices(): Promise<InvoiceListItem[]> {
     .leftJoin(projects, eq(invoices.projectId, projects.id))
     .leftJoin(paymentTotals, eq(invoices.id, paymentTotals.invoiceId))
     .leftJoin(clientPos, eq(invoices.clientPoId, clientPos.id))
+    .leftJoin(quotations, eq(invoices.quotationId, quotations.id))
     .orderBy(desc(invoices.id));
 
   const itemRows = await db
@@ -289,6 +292,7 @@ export async function getInvoices(): Promise<InvoiceListItem[]> {
       projectId: row.projectId,
       projectName: row.projectName,
       quotationId: row.quotationId,
+      quotationCode: row.quotationId ? nomorDokumen("SP", row.quotationId, row.quotationNomor, row.quotationDate) : null,
       clientPoId: row.clientPoId ?? null,
       clientPoNumber: row.clientPoNumber ?? null,
       date: toIsoString(row.date),

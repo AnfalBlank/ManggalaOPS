@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
+import { denganFormSegar, useKirimSekali } from "@/components/forms/form-segar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { labelStatus } from "@/lib/label-status";
 
-type ClientOption = { id: number; name: string };
+type ClientOption = { id: number; name: string; contactPerson?: string | null; address?: string | null; phone?: string | null };
 type ProjectOption = { id: number; name: string; clientId: number; clientName: string };
 type InvoiceOption = { id: number; code: string; clientId: number; clientName: string };
 
@@ -77,15 +78,7 @@ async function send(url: string, method: string, body?: Record<string, unknown>)
   return payload;
 }
 
-export function DeliveryOrderDialog({
-  clients,
-  projects,
-  invoices,
-  delivery,
-  defaultSignatoryName,
-  defaultSignatoryTitle,
-  triggerLabel,
-}: {
+type DeliveryOrderDialogProps = {
   clients: ClientOption[];
   projects: ProjectOption[];
   invoices: InvoiceOption[];
@@ -93,10 +86,21 @@ export function DeliveryOrderDialog({
   defaultSignatoryName?: string | null;
   defaultSignatoryTitle?: string | null;
   triggerLabel?: string;
-}) {
+};
+
+function DeliveryOrderDialogForm({
+  clients,
+  projects,
+  invoices,
+  delivery,
+  defaultSignatoryName,
+  defaultSignatoryTitle,
+  triggerLabel,
+  onSelesai,
+}: DeliveryOrderDialogProps & { onSelesai: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const { loading, kirim } = useKirimSekali();
   const [clientId, setClientId] = useState<string>(delivery?.clientId ? String(delivery.clientId) : "");
   const [projectId, setProjectId] = useState<string>(delivery?.projectId ? String(delivery.projectId) : "");
   const [invoiceId, setInvoiceId] = useState<string>(delivery?.invoiceId ? String(delivery.invoiceId) : "");
@@ -127,9 +131,25 @@ export function DeliveryOrderDialog({
       : [{ description: "", qty: "1", unit: "Unit", serialNumber: "", notes: "" }],
   );
 
-  // When an invoice is selected, prefill recipient + items if empty.
+  // Ganti klien = data penerima ikut klien baru; proyek & tagihan dari klien lama dikosongkan.
+  const gantiKlien = (value: string | null) => {
+    const id = value ?? "";
+    if (id === clientId) return;
+    setClientId(id);
+    setProjectId("");
+    setInvoiceId("");
+    const found = clients.find((c) => String(c.id) === id);
+    if (!found) return;
+    setRecipientName(found.contactPerson || found.name || "");
+    setRecipientCompany(found.name || "");
+    setRecipientAddress(found.address || "");
+    setRecipientPhone(found.phone || "");
+  };
+
+  // Pilih tagihan = penerima & barang diisi dari tagihan itu (menimpa isian lama, biar gak nyampur dokumen lain).
   useEffect(() => {
     if (!invoiceId) return;
+    if (delivery?.invoiceId && String(delivery.invoiceId) === invoiceId) return; // mode ubah: jangan timpa isian yang tersimpan
     let active = true;
     (async () => {
       try {
@@ -140,15 +160,15 @@ export function DeliveryOrderDialog({
           .find((row) => String(row.id) === invoiceId);
         if (!invoice || !active) return;
 
-        if (!clientId) setClientId(String(invoice.clientId));
-        if (!projectId && invoice.projectId) setProjectId(String(invoice.projectId));
-        setRecipientName((value) => value || invoice.recipientName || invoice.clientName);
-        setRecipientCompany((value) => value || invoice.recipientCompany || invoice.clientName);
-        setRecipientAddress((value) => value || invoice.recipientAddress || "");
-        setSubject((value) => (value && value !== "Surat Jalan" ? value : invoice.subject ? `Surat Jalan: ${invoice.subject}` : "Surat Jalan"));
+        setClientId(String(invoice.clientId));
+        setProjectId(invoice.projectId ? String(invoice.projectId) : "");
+        setRecipientName(invoice.recipientName || invoice.clientName);
+        setRecipientCompany(invoice.recipientCompany || invoice.clientName);
+        setRecipientAddress(invoice.recipientAddress || "");
+        setSubject(invoice.subject ? `Surat Jalan: ${invoice.subject}` : "Surat Jalan");
         setSignatoryName((value) => value || invoice.signatoryName || defaultSignatoryName || "Adiatma Pasau");
         setSignatoryTitle((value) => value || invoice.signatoryTitle || defaultSignatoryTitle || "Manager Marketing");
-        if (invoice.items?.length && items.every((item) => !item.description)) {
+        if (invoice.items?.length) {
           setItems(invoice.items.map((item) => ({
             description: item.description,
             qty: String(item.qty),
@@ -181,8 +201,8 @@ export function DeliveryOrderDialog({
     items.every((item) => item.description.trim().length > 0 && Number(item.qty) > 0);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={delivery ? <Button variant="outline" size="sm">Ubah</Button> : <Button className="gap-2"><Plus className="size-4" /> {triggerLabel ?? "Bikin surat jalan"}</Button>} />
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o && delivery) onSelesai(); }}>
+      <DialogTrigger render={delivery ?<Button variant="outline" size="sm">Ubah</Button> : <Button className="gap-2"><Plus className="size-4" /> {triggerLabel ?? "Bikin surat jalan"}</Button>} />
       <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle>{delivery ? "Ubah surat jalan" : "Bikin surat jalan"}</DialogTitle>
@@ -195,7 +215,7 @@ export function DeliveryOrderDialog({
           <div className="grid gap-4 md:grid-cols-2">
             <div className="grid gap-2">
               <Label>Klien</Label>
-              <Select value={clientId || null} onValueChange={(value) => setClientId(value ?? "")}>
+              <Select value={clientId || null} onValueChange={gantiKlien}>
                 <SelectTrigger className="w-full"><SelectValue>{(v: string | null) => (v ? clients.find((c) => String(c.id) === v)?.name ?? "Pilih klien" : "Pilih klien")}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {clients.map((client) => (
@@ -293,8 +313,8 @@ export function DeliveryOrderDialog({
             </div>
             <div className="grid gap-3">
               {items.map((item, index) => (
-                <div key={index} className="grid gap-3 rounded-lg border p-3 md:grid-cols-12">
-                  <div className="md:col-span-4">
+                <div key={index} className="grid grid-cols-2 gap-3 rounded-lg border p-3 md:grid-cols-12">
+                  <div className="col-span-2 grid content-start gap-1.5 md:col-span-4">
                     <Label>Uraian</Label>
                     <Textarea
                       rows={2}
@@ -304,7 +324,7 @@ export function DeliveryOrderDialog({
                       }
                     />
                   </div>
-                  <div className="md:col-span-1">
+                  <div className="grid content-start gap-1.5 md:col-span-1">
                     <Label>Qty</Label>
                     <Input
                       type="number"
@@ -315,7 +335,7 @@ export function DeliveryOrderDialog({
                       }
                     />
                   </div>
-                  <div className="md:col-span-2">
+                  <div className="grid content-start gap-1.5 md:col-span-2">
                     <Label>Satuan</Label>
                     <Input
                       value={item.unit}
@@ -324,7 +344,7 @@ export function DeliveryOrderDialog({
                       }
                     />
                   </div>
-                  <div className="md:col-span-2">
+                  <div className="grid content-start gap-1.5 md:col-span-2">
                     <Label>No. seri</Label>
                     <Input
                       value={item.serialNumber}
@@ -333,7 +353,7 @@ export function DeliveryOrderDialog({
                       }
                     />
                   </div>
-                  <div className="md:col-span-2">
+                  <div className="grid content-start gap-1.5 md:col-span-2">
                     <Label>Catatan barang</Label>
                     <Input
                       value={item.notes}
@@ -342,7 +362,7 @@ export function DeliveryOrderDialog({
                       }
                     />
                   </div>
-                  <div className="md:col-span-1 flex items-end">
+                  <div className="col-span-2 flex items-end justify-end md:col-span-1">
                     {items.length > 1 ? (
                       <Button
                         type="button"
@@ -374,12 +394,12 @@ export function DeliveryOrderDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
+          <Button variant="outline" onClick={() => { setOpen(false); if (delivery) onSelesai(); }}>Batal</Button>
           <Button
             disabled={loading || !isValid}
-            onClick={async () => {
+            onClick={() => kirim(async () => {
+              if (!(await tanyaSimpan(delivery?.id ? "Simpan perubahan surat jalan?" : "Buat surat jalan?"))) return;
               try {
-                setLoading(true);
                 await send(delivery?.id ? `/api/delivery-orders/${delivery.id}` : "/api/delivery-orders", delivery?.id ? "PATCH" : "POST", {
                   clientId,
                   projectId: projectId || null,
@@ -409,13 +429,12 @@ export function DeliveryOrderDialog({
                 });
                 toast.success(delivery?.id ? "Surat jalan disimpan" : "Surat jalan dibuat");
                 setOpen(false);
+                onSelesai();
                 router.refresh();
               } catch (error) {
                 toast.error(error instanceof Error ? error.message : "Gagal menyimpan surat jalan");
-              } finally {
-                setLoading(false);
               }
-            }}
+            })}
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : "Simpan"}
           </Button>
@@ -424,3 +443,5 @@ export function DeliveryOrderDialog({
     </Dialog>
   );
 }
+
+export const DeliveryOrderDialog = denganFormSegar(DeliveryOrderDialogForm, (p) => p.delivery ?? null);

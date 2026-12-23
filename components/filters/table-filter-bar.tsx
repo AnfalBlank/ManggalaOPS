@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { RotateCcw, Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,6 +9,8 @@ type FilterOption = {
   label: string;
   value: string;
 };
+
+export { cocokKlien, opsiKlien, type BarisKlien } from "@/lib/filter-klien";
 
 type TableFilterBarProps = {
   value: string;
@@ -23,6 +25,9 @@ type TableFilterBarProps = {
   customStart?: string;
   customEnd?: string;
   onCustomRangeChange?: (range: { start: string; end: string }) => void;
+  clientValue?: string;
+  onClientChange?: (value: string) => void;
+  clientOptions?: FilterOption[];
 };
 
 const defaultPeriodOptions: FilterOption[] = [
@@ -46,24 +51,78 @@ export function TableFilterBar({
   customStart = "",
   customEnd = "",
   onCustomRangeChange,
+  clientValue,
+  onClientChange,
+  clientOptions = [],
 }: TableFilterBarProps) {
+  // Tombol "Reset" muncul begitu ada filter yang gak di posisi bawaan.
+  const adaFilter =
+    value.trim() !== "" ||
+    (!!onPeriodChange && (periodValue ?? "all") !== "all") ||
+    (!!onTypeChange && (typeValue ?? "all") !== "all") ||
+    (!!onClientChange && (clientValue ?? "all") !== "all");
+  const reset = () => {
+    onChange("");
+    onPeriodChange?.("all");
+    onTypeChange?.("all");
+    onClientChange?.("all");
+  };
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="relative w-full md:max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+        <div className="relative w-full xl:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
-            className="pl-9 h-10 md:h-8"
+            aria-label={placeholder}
+            className="h-10 bg-card pr-9 pl-9 md:h-9"
           />
+          {value ? (
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              aria-label="Hapus pencarian"
+              className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          ) : null}
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        {/* HP: bertumpuk. Tablet: filter sejajar rata lebar. Laptop lebar: satu baris dengan kolom cari. */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] xl:flex xl:flex-wrap xl:items-center xl:justify-end">
+          {adaFilter ? (
+            <button
+              type="button"
+              onClick={reset}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-primary hover:bg-primary/[0.06] md:h-9 sm:order-last"
+            >
+              <RotateCcw className="size-3.5" /> Reset filter
+            </button>
+          ) : null}
+          {onClientChange && clientOptions.length > 1 ? (
+            <Select value={clientValue ?? "all"} onValueChange={(next) => onClientChange(next ?? "all")}>
+              <SelectTrigger aria-label="Filter klien" className="w-full xl:w-[220px] bg-card data-[size=default]:h-10 md:data-[size=default]:h-9">
+                <SelectValue placeholder="Semua klien">
+                  {(v: string) => <span className="truncate">{clientOptions.find((o) => o.value === v)?.label ?? "Semua klien"}</span>}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {clientOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+
           {onPeriodChange ? (
             <Select value={periodValue ?? "all"} onValueChange={(next) => onPeriodChange(next ?? "all")}>
-              <SelectTrigger className="w-full sm:w-[180px] data-[size=default]:h-10 md:data-[size=default]:h-8">
+              <SelectTrigger className="w-full xl:w-[180px] bg-card data-[size=default]:h-10 md:data-[size=default]:h-9">
                 <SelectValue placeholder="Pilih periode">{(v: string) => periodOptions.find((o) => o.value === v)?.label ?? v}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -78,7 +137,7 @@ export function TableFilterBar({
 
           {onTypeChange && typeOptions.length > 0 ? (
             <Select value={typeValue ?? "all"} onValueChange={(next) => onTypeChange(next ?? "all")}>
-              <SelectTrigger className="w-full sm:w-[180px] data-[size=default]:h-10 md:data-[size=default]:h-8">
+              <SelectTrigger className="w-full xl:w-[180px] bg-card data-[size=default]:h-10 md:data-[size=default]:h-9">
                 <SelectValue placeholder="Pilih jenis">{(v: string) => typeOptions.find((o) => o.value === v)?.label ?? v}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -95,7 +154,7 @@ export function TableFilterBar({
 
       {periodValue === "custom" && onCustomRangeChange ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 rounded-lg bg-muted/30 p-3 border">
-          <span className="text-xs font-medium text-muted-foreground uppercase">Dari tanggal – sampai</span>
+          <span className="text-xs font-medium text-muted-foreground">Dari tanggal sampai</span>
           <div className="flex flex-1 flex-col sm:flex-row gap-2">
             <Input
               type="date"

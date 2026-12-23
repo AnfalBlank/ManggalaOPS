@@ -1,8 +1,9 @@
-import { and, eq, gte, lt, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, ne } from "drizzle-orm";
 
 import { db } from "@/db";
-import { clientPos, expenses, supplierPos } from "@/db/schema";
-import { ensure, ensurePositiveInt, ValidationError } from "@/lib/api-helpers";
+import { clientPoItems, clientPos, expensePoItems, expenses, supplierPos } from "@/db/schema";
+import { ensure, ensurePositiveInt, trimString, ValidationError } from "@/lib/api-helpers";
+import { pastikanSupplier } from "@/lib/supplier";
 
 // Nota harus file hasil /api/upload (nama acak, cuma huruf/angka). Selain itu ditolak biar gak bisa ngisi link luar.
 const POLA_NOTA = /^\/api\/uploads\/[A-Za-z0-9._-]{1,128}$/;
@@ -12,6 +13,7 @@ export type TautanBelanja = {
   supplierPoId: number | null;
   projectId: number | null;
   receiptUrl: string | null;
+  supplierId: number | null;
 };
 
 /**
@@ -28,11 +30,15 @@ export async function bacaTautanBelanja(body: Record<string, unknown>): Promise<
   const receiptUrl = receiptRaw ? receiptRaw.replace(/^\/uploads\//, "/api/uploads/") : null;
   if (receiptUrl) ensure(POLA_NOTA.test(receiptUrl), "File nota gak valid. Unggah ulang notanya.");
 
+  // Supplier / toko: diketik bebas, otomatis masuk daftar supplier. Kalau kosong & bayar PO supplier, ikut supplier PO itu.
+  const namaSupplier = trimString(body.supplierName, 200);
+  let supplierId = namaSupplier ? await pastikanSupplier(db, { name: namaSupplier }) : null;
   if (supplierPoId) {
     const sup = await db.query.supplierPos.findFirst({ where: eq(supplierPos.id, supplierPoId) });
     ensure(sup, "PO supplier tidak ditemukan");
     if (clientPoId) ensure(sup.clientPoId === clientPoId, "PO supplier itu bukan buat PO klien yang dipilih");
     clientPoId = sup.clientPoId;
+    if (!supplierId) supplierId = sup.supplierId ?? null;
   }
   if (clientPoId) {
     const po = await db.query.clientPos.findFirst({ where: eq(clientPos.id, clientPoId) });
@@ -40,7 +46,7 @@ export async function bacaTautanBelanja(body: Record<string, unknown>): Promise<
     if (po.projectId) projectId = po.projectId;
     ensure(receiptUrl, "Belanja buat PO wajib ada foto/PDF notanya");
   }
-  return { clientPoId, supplierPoId, projectId, receiptUrl };
+  return { clientPoId, supplierPoId, projectId, receiptUrl, supplierId };
 }
 
 export class BelanjaDobelError extends ValidationError {
@@ -85,4 +91,36 @@ export async function cekBelanjaDobel(opsi: {
       `Kayaknya dobel: EXP-${String(sama.id).padStart(4, "0")} udah dicatat dengan tanggal & nominal yang sama${opsi.clientPoId ? " buat PO ini" : ""}. Cek dulu. Kalau memang beda belanja, pilih "Tetap simpan".`,
     );
   }
+}
+
+export type BarisBarangBelanja = { clientPoItemId: number; qty: number };
+
+/**
+ * Barang PO klien yang dibeli lewat nota ini. `undefined` = gak dikirim (biarin yang lama). Cuma berlaku buat belanja
+ * yang nyambung ke PO klien dan BUKAN bayar PO supplier (barang PO supplier udah kecatat di PO supplier-nya).
+ */
+export async function bacaBarangBelanja(body: Record<string, unknown>, tautan: TautanBelanja): Promise<BarisBarangBelanja[] | undefined> {
+  if (!tautan.clientPoId || tautan.supplierPoId) return [];
+  if (!Array.isArray(body.barang)) return undefined;
+  const baris = (body.barang as { clientPoItemId?: unknown; qty?: unknown }[])
+    .map((b) => ({ clientPoItemId: Math.floor(Number(b.clientPoItemId) || 0), qty: Math.floor(Number(b.qty) || 0) }))
+    .filter((b) => b.clientPoItemId > 0 && b.qty > 0);
+  if (baris.length === 0) return [];
+  const milikPo = await db
+    .select({ id: clientPoItems.id })
+    .from(clientPoItems)
+    .where(and(eq(clientPoItems.clientPoId, tautan.clientPoId), inArray(clientPoItems.id, baris.map((b) => b.clientPoItemId))));
+  const sah = new Set(milikPo.map((m) => m.id));
+  ensure(baris.every((b) => sah.has(b.clientPoItemId)), "Ada barang yang bukan barang PO ini");
+  return baris;
+}
+
+export async function simpanBarangBelanja(expenseId: number, baris: BarisBarangBelanja[] | undefined) {
+  if (baris === undefined) return;
+  await db.delete(expensePoItems).where(eq(expensePoItems.expenseId, expenseId));
+  if (baris.length) await db.insert(expensePoItems).values(baris.map((b) => ({ ...b, expenseId })));
+}
+
+export async function hapusBarangBelanja(expenseId: number) {
+  await db.delete(expensePoItems).where(eq(expensePoItems.expenseId, expenseId));
 }

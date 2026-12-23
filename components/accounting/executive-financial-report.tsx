@@ -151,10 +151,10 @@ export function ExecutiveFinancialReport({ accounts }: { accounts: AccountRow[] 
   const periodLabel = formatPeriodLabel(startDate, endDate);
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-border p-4 md:p-6 mb-8 space-y-6">
+    <div className="surface p-4 md:p-5 space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl md:text-[28px] font-bold tracking-tight text-foreground">Laporan Keuangan Eksekutif PT. Manggala Utama Indonesia</h2>
+          <h2 className="text-lg md:text-xl font-semibold tracking-tight text-foreground">Laporan Keuangan Eksekutif PT. Manggala Utama Indonesia</h2>
           <p className="text-sm text-muted-foreground">{periodLabel}</p>
         </div>
         <Button className="gap-2 bg-primary hover:bg-primary/90 text-white" onClick={exportPdf}><FileText className="size-4" /> Lihat PDF</Button>

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
-import { clientPoItems, clientPos, deliveryOrders, invoices, quotationItems, quotations } from "@/db/schema";
-import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
+import { clientPoItems, clientPos, deliveryOrders, invoices, projects, quotationItems, quotations } from "@/db/schema";
+import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString, ValidationError } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { acceptQuotationAndCreateProject } from "@/lib/business";
@@ -22,8 +22,12 @@ export async function GET() {
   }
 }
 
-// Catat PO / kontrak klien untuk satu penawaran (1 penawaran = 1 PO). Penawaran jadi Accepted dan proyek
-// dibuat kalau belum ada, tapi tagihan TIDAK dibuat otomatis: tagihan dibuat dari halaman PO.
+const JENIS = ["barang", "proyek_baru", "proyek_ada"] as const;
+type JenisPo = (typeof JENIS)[number];
+
+// Catat PO / kontrak klien untuk satu penawaran (1 penawaran = 1 PO). Penawaran jadi Accepted. Proyek cuma dibikin
+// kalau dipilih "proyek baru"; "pengadaan barang" gak pakai proyek (pendapatan masuk akun non-proyek), dan
+// "proyek yang udah ada" nyambung ke proyek klien yang sama. Tagihan TIDAK dibuat otomatis: dibuat dari halaman PO.
 export async function POST(request: NextRequest) {
   try {
     const { user } = await requireRole(["admin", "sales", "finance"]);
@@ -40,7 +44,21 @@ export async function POST(request: NextRequest) {
     ensure(!ada, `Penawaran ini udah punya PO (${ada?.poNumber})`);
     await cekNomorPoKlien(db, quotation.clientId, poNumber);
 
-    const { projectId } = await acceptQuotationAndCreateProject(quotationId);
+    const jenis = String(body.jenis ?? "") as JenisPo;
+    ensure(JENIS.includes(jenis), "Pilih jenis PO: pengadaan barang, proyek baru, atau proyek yang udah ada");
+    let projectId: number | null = null;
+    if (jenis === "proyek_baru") {
+      projectId = (await acceptQuotationAndCreateProject(quotationId)).projectId;
+    } else if (jenis === "proyek_ada") {
+      const pid = ensurePositiveInt(body.projectId, "Proyek");
+      const proyek = await db.query.projects.findFirst({ where: eq(projects.id, pid) });
+      ensure(proyek, "Proyek tidak ditemukan");
+      ensure(proyek.clientId === quotation.clientId, "Proyek itu bukan milik klien penawaran ini");
+      projectId = pid;
+      await db.update(quotations).set({ status: "Accepted", projectId: quotation.projectId ?? pid }).where(eq(quotations.id, quotationId));
+    } else {
+      await db.update(quotations).set({ status: "Accepted" }).where(eq(quotations.id, quotationId));
+    }
     const value = body.value !== undefined && body.value !== "" ? parseMoneyInput(body.value) : (quotation.total ?? 0);
     const items = await db.select().from(quotationItems).where(eq(quotationItems.quotationId, quotationId));
 
@@ -51,6 +69,7 @@ export async function POST(request: NextRequest) {
           quotationId,
           clientId: quotation.clientId,
           projectId,
+          jenis: jenis === "barang" ? "barang" : "proyek",
           poNumber,
           poDate,
           value,
@@ -61,6 +80,10 @@ export async function POST(request: NextRequest) {
         })
         .returning({ id: clientPos.id });
       await cekNomorPoKlien(tx, quotation.clientId, poNumber, po.id);
+      // Cek ulang di dalam transaksi: dua klik "Simpan PO" barengan gak boleh bikin 2 PO buat 1 penawaran.
+      const poPenawaran = await tx.select({ id: clientPos.id, poNumber: clientPos.poNumber }).from(clientPos).where(eq(clientPos.quotationId, quotationId));
+      const lain = poPenawaran.find((p) => p.id !== po.id);
+      if (lain) throw new ValidationError(`Penawaran ini udah punya PO (${lain.poNumber})`);
       if (items.length) {
         await tx.insert(clientPoItems).values(
           items.map((i) => ({ clientPoId: po.id, description: i.description, qty: i.qty, unit: i.unit ?? "Unit", unitPrice: i.unitPrice, unitCost: i.unitCost ?? 0, amount: i.amount })),
@@ -73,7 +96,7 @@ export async function POST(request: NextRequest) {
     });
 
     await createNotification({ title: "PO klien masuk", message: `PO ${poNumber} dicatat untuk penawaran ${await cariNomor("SP", quotationId)}.`, type: "success", targetRole: "finance" });
-    await audit({ userId: user.id, action: "client_po.create", entity: "client_po", entityId: poId, payload: { quotationId, poNumber, value } });
+    await audit({ userId: user.id, action: "client_po.create", entity: "client_po", entityId: poId, payload: { quotationId, poNumber, value, jenis, projectId } });
     return NextResponse.json({ ok: true, id: poId });
   } catch (error) {
     return toErrorResponse(error, "Gagal mencatat PO");

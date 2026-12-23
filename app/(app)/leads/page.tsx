@@ -3,6 +3,7 @@ import { Banknote, Target, TrendingUp, Users } from "lucide-react";
 import { ClickableStatCard } from "@/components/cards/clickable-stat-card";
 import { CreateLeadDialog } from "@/components/forms/crud-dialogs";
 import { PageWrapper } from "@/components/layout/page-wrapper";
+import { PageHeader } from "@/components/layout/page-header";
 import { FilterableLeadsTable } from "@/components/tables/filterable-lists";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { getLeads } from "@/lib/data";
@@ -22,13 +23,7 @@ export default async function CRMPage({ searchParams }: { searchParams?: Promise
 
     return (
       <PageWrapper>
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">Calon klien</h1>
-            <p className="text-muted-foreground mt-1">Pantau calon klien dari kenalan pertama sampai deal.</p>
-          </div>
-          <CreateLeadDialog clients={clients} />
-        </div>
+        <PageHeader title="Calon klien" description={<>Pantau calon klien dari kenalan pertama sampai deal.</>} actions={<CreateLeadDialog clients={clients} />} />
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <ClickableStatCard href="/leads" title="Semua calon klien" value={totalLeads} hint="Lihat semua" icon={<Users className="size-5" />} accentClassName="bg-blue-50 text-blue-600" />
@@ -37,7 +32,7 @@ export default async function CRMPage({ searchParams }: { searchParams?: Promise
           <ClickableStatCard href="/leads?type=Won&period=year" title="Tingkat deal" value={`${winRate}%`} hint="Deal dibagi semua calon klien" icon={<TrendingUp className="size-5" />} accentClassName="bg-amber-50 text-amber-600" />
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-border p-4 md:p-6">
+        <div className="surface p-4 md:p-5">
           {leads.length === 0 ? (
             <EmptyState
               title="Belum ada calon klien"

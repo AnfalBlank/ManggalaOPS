@@ -63,6 +63,17 @@ export async function cekSisaKirimPo(k: Konek, clientPoId: number) {
   }
 }
 
+// 1 tagihan cuma boleh punya 1 surat jalan aktif (yang gak dibatalkan). Panggil SETELAH surat jalan ditulis di transaksi.
+export async function cekSuratJalanTagihan(k: Konek, invoiceId: number) {
+  const rows = await k
+    .select({ id: deliveryOrders.id, nomor: deliveryOrders.nomor })
+    .from(deliveryOrders)
+    .where(and(eq(deliveryOrders.invoiceId, invoiceId), ne(deliveryOrders.status, "Cancelled")));
+  if (rows.length > 1) {
+    throw new ValidationError(`Tagihan ini udah punya surat jalan (${rows.map((r) => r.nomor ?? `#${r.id}`).join(", ")}). Ubah surat jalan yang udah ada, atau batalkan dulu.`);
+  }
+}
+
 // Pembayaran 1 tagihan gak boleh lewat total tagihan (toleransi Rp 1).
 export async function cekBayarTagihan(k: Konek, invoiceId: number) {
   const [inv] = await k.select({ total: invoices.total }).from(invoices).where(eq(invoices.id, invoiceId));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast, tanyaSimpan } from "@/components/ui/notifikasi";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,6 +30,7 @@ export function TopbarProfileSettingsDialog({ open, onOpenChange, user }: { open
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
           <Button onClick={async () => {
+            if (!(await tanyaSimpan("Simpan perubahan profil?"))) return;
             const response = await fetch('/api/profile', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },

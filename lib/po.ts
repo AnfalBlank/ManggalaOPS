@@ -7,6 +7,8 @@ import {
   clients,
   deliveryOrderItems,
   deliveryOrders,
+  expensePoItems,
+  expenses,
   invoices,
   payments,
   quotations,
@@ -32,6 +34,7 @@ export type PoRingkas = {
   clientId: number;
   clientName: string;
   projectId: number | null;
+  jenis: "barang" | "proyek";
   value: number;
   fileUrl: string | null;
   notes: string | null;
@@ -116,6 +119,7 @@ export async function getClientPoList(): Promise<PoRingkas[]> {
       clientId: clientPos.clientId,
       clientName: clients.name,
       projectId: clientPos.projectId,
+      jenis: clientPos.jenis,
       value: clientPos.value,
       fileUrl: clientPos.fileUrl,
       notes: clientPos.notes,
@@ -174,6 +178,7 @@ export async function getClientPoList(): Promise<PoRingkas[]> {
       clientId: r.clientId,
       clientName: r.clientName,
       projectId: r.projectId,
+      jenis: (r.jenis === "barang" ? "barang" : "proyek") as "barang" | "proyek",
       fileUrl: r.fileUrl,
       notes: r.notes,
       ...hitungTahap(dasar),
@@ -181,13 +186,14 @@ export async function getClientPoList(): Promise<PoRingkas[]> {
   });
 }
 
-export type PoItem = { id: number; description: string; qty: number; unit: string; unitPrice: number; unitCost: number; amount: number; dikirim: number };
+export type PoItem = { id: number; description: string; qty: number; unit: string; unitPrice: number; unitCost: number; amount: number; dikirim: number; dibeli: number };
 export type PoSupplier = {
   id: number;
   code: string;
   clientPoId: number;
   poNumber: string;
   clientName: string;
+  supplierId: number | null;
   supplierName: string;
   supplierContact: string | null;
   supplierPhone: string | null;
@@ -218,6 +224,7 @@ export async function getSupplierPoList(filter?: { clientPoId?: number }): Promi
     clientPoId: s.clientPoId,
     poNumber,
     clientName,
+    supplierId: s.supplierId,
     supplierName: s.supplierName,
     supplierContact: s.supplierContact,
     supplierPhone: s.supplierPhone,
@@ -236,6 +243,28 @@ export async function getSupplierPoList(filter?: { clientPoId?: number }): Promi
   }));
 }
 
+// Barang PO klien yang udah dibeli: dari PO supplier (yang gak batal) + dari belanja/nota langsung tanpa PO supplier.
+async function jumlahDibeli(itemIds: number[]) {
+  if (itemIds.length === 0) return new Map<number, number>();
+  const [lewatSupplier, lewatNota] = await Promise.all([
+    db
+      .select({ itemId: supplierPoItems.clientPoItemId, qty: supplierPoItems.qty })
+      .from(supplierPoItems)
+      .innerJoin(supplierPos, eq(supplierPoItems.supplierPoId, supplierPos.id))
+      .where(and(inArray(supplierPoItems.clientPoItemId, itemIds), ne(supplierPos.status, "Batal"))),
+    db
+      .select({ itemId: expensePoItems.clientPoItemId, qty: expensePoItems.qty })
+      .from(expensePoItems)
+      .innerJoin(expenses, eq(expensePoItems.expenseId, expenses.id))
+      .where(inArray(expensePoItems.clientPoItemId, itemIds)),
+  ]);
+  const hasil = new Map<number, number>();
+  for (const r of [...lewatSupplier, ...lewatNota]) {
+    if (r.itemId) hasil.set(r.itemId, (hasil.get(r.itemId) ?? 0) + r.qty);
+  }
+  return hasil;
+}
+
 export async function getClientPoItems(clientPoId: number): Promise<PoItem[]> {
   const [items, kirim] = await Promise.all([
     db.select().from(clientPoItems).where(eq(clientPoItems.clientPoId, clientPoId)).orderBy(clientPoItems.id),
@@ -245,6 +274,7 @@ export async function getClientPoItems(clientPoId: number): Promise<PoItem[]> {
       .innerJoin(deliveryOrders, eq(deliveryOrderItems.deliveryOrderId, deliveryOrders.id))
       .where(and(eq(deliveryOrders.clientPoId, clientPoId), ne(deliveryOrders.status, "Cancelled"))),
   ]);
+  const dibeli = await jumlahDibeli(items.map((i) => i.id));
   return items.map((i) => ({
     id: i.id,
     description: i.description,
@@ -254,6 +284,7 @@ export async function getClientPoItems(clientPoId: number): Promise<PoItem[]> {
     unitCost: i.unitCost ?? 0,
     amount: i.amount,
     dikirim: kirim.filter((k) => k.poItemId === i.id).reduce((s, k) => s + k.qty, 0),
+    dibeli: dibeli.get(i.id) ?? 0,
   }));
 }
 
