@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { AlertCircle, Clock, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { catatAktivitas } from "@/components/auth/logout-otomatis";
 import { toast } from "@/components/ui/notifikasi";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/";
+  const keluarKarenaDiam = searchParams.get("keluar") === "diam";
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,6 +41,7 @@ export function LoginForm() {
             setSalah(payload.error ?? "Email atau password salah");
             return;
           }
+          catatAktivitas();
           toast.success(`Masuk sebagai ${payload.user?.name ?? "user"}`);
           router.push(next.startsWith("/") ? next : "/");
           router.refresh();
@@ -49,6 +52,12 @@ export function LoginForm() {
         }
       }}
     >
+      {keluarKarenaDiam ? (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800" role="status">
+          <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>Anda keluar otomatis karena 30 menit tidak ada aktivitas. Silakan masuk lagi.</span>
+        </div>
+      ) : null}
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>
         <div className="relative">

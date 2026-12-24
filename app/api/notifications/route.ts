@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { toErrorResponse } from "@/lib/api-helpers";
 import { getCurrentRole } from "@/lib/auth";
-import { getNotificationsForRole, markAllNotificationsRead } from "@/lib/notifications";
+import { getNotificationsForRole, markAllNotificationsRead, markNotificationRead } from "@/lib/notifications";
 
 export async function GET() {
   try {
@@ -23,6 +23,13 @@ export async function POST(request: NextRequest) {
 
     if (body.action === "mark-all-read") {
       await markAllNotificationsRead(role);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.action === "mark-read") {
+      const id = Number(body.id);
+      if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Notifikasi gak valid" }, { status: 400 });
+      await markNotificationRead(role, id);
       return NextResponse.json({ ok: true });
     }
 

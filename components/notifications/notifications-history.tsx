@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
 import { isiNotifikasi, judulNotifikasi } from "@/lib/label-status";
+import { tautanNotifikasi } from "@/lib/tautan-notifikasi";
 import { Bell, CheckCheck, MailOpen } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,19 @@ export function NotificationsHistory({ items }: { items: NotificationItem[] }) {
     }
   };
 
+  const onBuka = (item: NotificationItem) => {
+    if (!item.isRead) {
+      void fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark-read", id: item.id }),
+      }).catch(() => null);
+    }
+    const tujuan = tautanNotifikasi(item.title, item.message);
+    if (tujuan) router.push(tujuan);
+    else router.refresh();
+  };
+
   if (items.length === 0) {
     return (
       <EmptyState
@@ -71,9 +85,11 @@ export function NotificationsHistory({ items }: { items: NotificationItem[] }) {
 
       <div className="rounded-2xl border bg-white divide-y">
         {items.map((item) => (
-          <div
+          <button
+            type="button"
             key={item.id}
-            className={`flex items-start gap-4 p-4 ${item.isRead ? "" : "bg-blue-50/30"}`}
+            onClick={() => onBuka(item)}
+            className={`flex w-full items-start gap-4 p-4 text-left transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none ${item.isRead ? "" : "bg-blue-50/30"}`}
           >
             <div
               className={`shrink-0 mt-0.5 size-9 rounded-full flex items-center justify-center ring-1 ${
@@ -95,7 +111,7 @@ export function NotificationsHistory({ items }: { items: NotificationItem[] }) {
                 <p className="text-sm text-muted-foreground mt-1">{isiNotifikasi(item.message)}</p>
               ) : null}
             </div>
-          </div>
+          </button>
         ))}
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { LogoutOtomatis } from "@/components/auth/logout-otomatis";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { PanelPdf } from "@/components/layout/panel-pdf";
 import { Topbar } from "@/components/layout/topbar";
@@ -23,6 +24,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </SidebarInset>
       <PanelPdf />
+      <LogoutOtomatis />
     </SidebarProvider>
   );
 }

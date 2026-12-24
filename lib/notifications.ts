@@ -15,18 +15,25 @@ export async function createNotification(input: { title: string; message?: strin
   });
 }
 
-export async function getNotificationsForRole(role: AppRole) {
-  return db
-    .select()
-    .from(notifications)
-    .where(or(eq(notifications.targetRole, role), isNull(notifications.targetRole)))
-    .orderBy(desc(notifications.id))
-    .limit(20);
+// Admin lihat semua notifikasi; jabatan lain cuma yang ditujukan ke jabatannya + yang umum.
+function filterJabatan(role: AppRole) {
+  return role === "admin" ? undefined : or(eq(notifications.targetRole, role), isNull(notifications.targetRole));
+}
+
+export async function getNotificationsForRole(role: AppRole, limit = 20) {
+  return db.select().from(notifications).where(filterJabatan(role)).orderBy(desc(notifications.id)).limit(limit);
 }
 
 export async function markAllNotificationsRead(role: AppRole) {
-  const rows = await getNotificationsForRole(role);
-  const ids = rows.filter((row) => !row.isRead).map((row) => row.id);
-  if (ids.length === 0) return;
-  await db.update(notifications).set({ isRead: true }).where(and(inArray(notifications.id, ids)));
+  await db
+    .update(notifications)
+    .set({ isRead: true })
+    .where(and(eq(notifications.isRead, false), filterJabatan(role)));
+}
+
+export async function markNotificationRead(role: AppRole, id: number) {
+  await db
+    .update(notifications)
+    .set({ isRead: true })
+    .where(and(inArray(notifications.id, [id]), filterJabatan(role)));
 }

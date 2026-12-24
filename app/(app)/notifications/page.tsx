@@ -1,12 +1,10 @@
-import { desc, eq, isNull, or } from "drizzle-orm";
 
 import { PageWrapper } from "@/components/layout/page-wrapper";
 import { PageHeader } from "@/components/layout/page-header";
 import { NotificationsHistory } from "@/components/notifications/notifications-history";
 import { ErrorState } from "@/components/ui/state";
-import { db } from "@/db";
-import { notifications } from "@/db/schema";
 import { getCurrentRole } from "@/lib/auth";
+import { getNotificationsForRole } from "@/lib/notifications";
 
 export default async function NotificationsPage() {
   try {
@@ -19,12 +17,7 @@ export default async function NotificationsPage() {
       );
     }
 
-    const items = await db
-      .select()
-      .from(notifications)
-      .where(or(eq(notifications.targetRole, role), isNull(notifications.targetRole)))
-      .orderBy(desc(notifications.id))
-      .limit(200);
+    const items = await getNotificationsForRole(role, 200);
 
     return (
       <PageWrapper>
