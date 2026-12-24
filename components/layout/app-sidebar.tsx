@@ -11,6 +11,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import {
   BookOpen,
@@ -34,6 +35,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 
 import type { AppRole } from "@/lib/auth";
 import { canAccessPath } from "@/lib/role-access";
@@ -95,6 +97,11 @@ function getInitials(name?: string) {
 
 export function AppSidebar({ role = "admin", user }: { role?: string; user?: { name: string; email: string } }) {
   const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+  // HP & tablet: sidebar berupa laci. Begitu menu diklik, laci langsung ditutup biar halaman tujuannya kelihatan.
+  const tutupLaci = () => { if (isMobile) setOpenMobile(false); };
+  // Cadangan: halaman sudah berganti (link lain, tombol Back, dll) = laci ikut ditutup.
+  useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
   const jabatan = (role ?? "admin") as AppRole;
   const kelompok = kelompokMenu
     .map((k) => ({ ...k, items: k.items.filter((item) => canAccessPath(jabatan, item.url)) }))
@@ -104,7 +111,7 @@ export function AppSidebar({ role = "admin", user }: { role?: string; user?: { n
     <Sidebar collapsible="icon" className="border-r-0">
       <div className="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground">
         <SidebarHeader className="px-3 pt-5 pb-4">
-          <Link href="/" className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+          <Link href="/" onClick={tutupLaci} className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
             <Image src="/logo-ikon.png" alt="" width={552} height={769} priority className="h-11 w-auto shrink-0 group-data-[collapsible=icon]:h-8" />
             <div className="flex min-w-0 flex-col leading-none group-data-[collapsible=icon]:hidden">
               <span className="text-[16px] font-black tracking-[0.02em] text-[#23a7f6]">PT. MANGGALA</span>
@@ -127,6 +134,7 @@ export function AppSidebar({ role = "admin", user }: { role?: string; user?: { n
                       <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
                           render={<Link href={item.url} />}
+                          onClick={tutupLaci}
                           tooltip={item.title}
                           isActive={isActive}
                           className={`relative h-9 gap-3 rounded-lg px-3 text-[13.5px] transition-colors ${
