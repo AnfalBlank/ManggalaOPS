@@ -11,6 +11,8 @@ import { getInvoices, getPayments } from "@/lib/data";
 import { formatCurrency } from "@/lib/format";
 import { getClientOptions, getInvoiceOptions, getPaymentAccountOptions } from "@/lib/options";
 import { getAppSettings } from "@/lib/settings";
+import { BarisKpi } from "@/components/cards/baris-kpi";
+import { pesanError } from "@/lib/pesan-error";
 
 export default async function PaymentsPage({ searchParams }: { searchParams?: Promise<{ q?: string; period?: string; type?: string }> }) {
   try {
@@ -33,12 +35,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams?: Pr
       <PageWrapper>
         <PageHeader title="Pembayaran masuk" description={<>Catat uang yang masuk dari klien dan cetak kwitansinya.</>} actions={<RecordPaymentDialog clients={clients} invoices={unpaidInvoices} paymentAccounts={paymentAccounts} />} />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <BarisKpi kolom={3} className="mb-6">
           <ClickableStatCard href="/payments" title="Jumlah pembayaran" value={totalPayments} hint="Lihat semua pembayaran" icon={<Banknote className="size-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
           <div className="md:col-span-2">
             <ClickableStatCard href="/payments?period=month" title="Total uang diterima" value={formatCurrency(totalValueReceived)} hint="Semua waktu (klik: bulan ini)" icon={<ShieldCheck className="size-5" />} accentClassName="bg-blue-50 text-blue-600" />
           </div>
-        </div>
+        </BarisKpi>
 
         <div className="surface p-4 md:p-5">
           {payments.length === 0 ? (
@@ -57,7 +59,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams?: Pr
       <PageWrapper>
         <ErrorState
           title="Gagal memuat pembayaran"
-          description={error instanceof Error ? error.message : "Ada error saat membaca data pembayaran."}
+          description={pesanError(error, "Ada error saat membaca data pembayaran.")}
         />
       </PageWrapper>
     );

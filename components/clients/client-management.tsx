@@ -33,7 +33,7 @@ async function requestJson(url: string, method: "POST" | "PATCH" | "DELETE", bod
     body: body ? JSON.stringify(body) : undefined,
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error ?? "Gagal nyimpen ke server");
+  if (!response.ok) throw new Error(payload.error ?? "Gagal menyimpan ke server");
   return payload;
 }
 
@@ -86,7 +86,7 @@ function ClientDialog({ client }: { client?: ClientRow }) {
               setOpen(false);
               router.refresh();
             } catch (error) {
-              toast.error(error instanceof Error ? error.message : "Gagal nyimpen data klien");
+              toast.error(error instanceof Error ? error.message : "Gagal menyimpan data klien");
             } finally {
               setMenyimpan(false);
             }
@@ -97,9 +97,9 @@ function ClientDialog({ client }: { client?: ClientRow }) {
   );
 }
 
-export function ClientManagement({ clients }: { clients: ClientRow[] }) {
+export function ClientManagement({ clients, initialQuery = "" }: { clients: ClientRow[]; initialQuery?: string }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [sortOrder, setSortOrder] = useState<"az" | "za" | "newest" | "oldest">("az");
 
   const filtered = useMemo(() => {
@@ -174,7 +174,7 @@ export function ClientManagement({ clients }: { clients: ClientRow[] }) {
                     <ConfirmDialog
                       trigger={<Button variant="outline" size="sm" className="text-destructive"><Trash2 className="size-4" /> Hapus</Button>}
                       title={`Hapus klien "${client.name}"?`}
-                      description="Klien ini bakal dihapus. Kalau masih dipakai di calon klien, penawaran, tagihan, atau pembayaran, hapusnya gagal."
+                      description="Klien ini akan dihapus. Kalau masih dipakai di calon klien, penawaran, tagihan, atau pembayaran, hapusnya gagal."
                       confirmText="Hapus"
                       variant="destructive"
                       onConfirm={async () => {

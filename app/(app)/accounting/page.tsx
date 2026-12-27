@@ -4,6 +4,7 @@ import { ExecutiveFinancialReport } from "@/components/accounting/executive-fina
 import { AccountingFinancialReport } from "@/components/accounting/accounting-financial-report";
 import { AccountingOverview } from "@/components/accounting/accounting-overview";
 import { AccountingTaxReport } from "@/components/accounting/accounting-tax-report";
+import { EksporCoretax } from "@/components/accounting/ekspor-coretax";
 import { OpeningBalancePanel } from "@/components/accounting/opening-balance-panel";
 import { TabAkuntansi } from "@/components/accounting/tab-akuntansi";
 import { PageHeader } from "@/components/layout/page-header";
@@ -14,6 +15,7 @@ import { buildFinancialSummary } from "@/lib/accounting-summary";
 import { getAccountMapping } from "@/lib/account-mapping";
 import { getExpenses, getInvoices } from "@/lib/data";
 import { getOpeningBalance } from "@/lib/opening-balance";
+import { pesanError } from "@/lib/pesan-error";
 
 export default async function AccountingPage({ searchParams }: { searchParams?: Promise<{ q?: string; period?: string; type?: string; tab?: string }> }) {
   try {
@@ -42,7 +44,7 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
                 label: "Ringkasan",
                 isi: (
                   <>
-                    <ExecutiveFinancialReport accounts={data.accounts} />
+                    <ExecutiveFinancialReport />
                     <AccountingFinancialReport summary={financialSummary} periodLabel="sampai hari ini" />
                   </>
                 ),
@@ -60,7 +62,7 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
                 ),
               },
               { kode: "rinci", label: "Laporan rinci", isi: <AccountingDetailedReports accounts={data.accounts} /> },
-              { kode: "pajak", label: "Pajak (PPN)", isi: <AccountingTaxReport rows={taxRows} /> },
+              { kode: "pajak", label: "Pajak (PPN)", isi: (<><AccountingTaxReport rows={taxRows} /><EksporCoretax /></>) },
               { kode: "saldo-awal", label: "Saldo awal", isi: <OpeningBalancePanel initial={openingBalance} mapping={mapping} /> },
             ]}
           />
@@ -70,7 +72,7 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
   } catch (error) {
     return (
       <PageWrapper>
-        <ErrorState title="Gagal memuat akuntansi" description={error instanceof Error ? error.message : "Ada error saat memuat data akuntansi."} />
+        <ErrorState title="Gagal memuat akuntansi" description={pesanError(error, "Ada error saat memuat data akuntansi.")} />
       </PageWrapper>
     );
   }

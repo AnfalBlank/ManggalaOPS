@@ -43,7 +43,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     ]);
 
     if (!project) {
-      return NextResponse.json({ error: "Proyek gak ketemu" }, { status: 404 });
+      return NextResponse.json({ error: "Proyek tidak ditemukan" }, { status: 404 });
     }
 
     const totalQuotationValue = quotationRows.reduce((sum, q) => sum + (q.total ?? 0), 0);

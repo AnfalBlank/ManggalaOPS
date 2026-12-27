@@ -112,8 +112,8 @@ export function LabaRugiTabel({ data, dari, sampai, periode, klien, kop }: { dat
       <div>
         <h2 className="text-base font-semibold text-foreground">Untung/rugi per PO & per proyek</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pendapatan = tagihan yang terbit di periode ini, tanpa PPN. Belanja = pengeluaran di periode ini yang nyambung ke PO/proyek,
-          tanpa PPN. Untung = pendapatan − belanja. Uang masuk cuma info (pelunasan tagihan yang sama), gak ditambahin lagi.
+          Pendapatan = tagihan yang terbit di periode ini, tanpa PPN. Belanja = pengeluaran di periode ini yang terhubung ke PO/proyek,
+          tanpa PPN. Untung = pendapatan − belanja. Uang masuk hanya info (pelunasan tagihan yang sama), tidak ditambahkan lagi.
         </p>
       </div>
       <section className="grid gap-3">
@@ -132,7 +132,7 @@ export function LabaRugiTabel({ data, dari, sampai, periode, klien, kop }: { dat
         <Tabel rows={proyek} jenis="proyek" total={totalProyek} />
         {klien ? null : (
           <p className="text-sm text-muted-foreground">
-            Pengeluaran tanpa proyek/PO (biaya kantor umum) di periode ini: {rupiah(hasil.belanjaTanpaProyek)} ({hasil.jumlahTanpaProyek} catatan, tanpa PPN). Gak masuk tabel di atas.
+            Pengeluaran tanpa proyek/PO (biaya kantor umum) di periode ini: {rupiah(hasil.belanjaTanpaProyek)} ({hasil.jumlahTanpaProyek} catatan, tanpa PPN). Tidak masuk tabel di atas.
           </p>
         )}
         <ExportReportButtons title={`Untung/rugi per proyek (${label})`} filenamePrefix={`untung-rugi-per-proyek-${slug}`} rows={keCsv(proyek, "proyek")} pdf={pdf("proyek", totalProyek)} />

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/format";
+import { awalBulanLokal, hariIniLokal } from "@/lib/tanggal-lokal";
 
 type TaxRow = { date: string; source: string; client: string; dpp: number; ppn: number; total: number; type: string };
 
@@ -24,8 +25,8 @@ function tanggal(value: string) {
 }
 
 export function AccountingTaxReport({ rows }: { rows: TaxRow[] }) {
-  const [startDate, setStartDate] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(awalBulanLokal);
+  const [endDate, setEndDate] = useState(hariIniLokal);
 
   const filtered = useMemo(() => rows.filter((row) => withinRange(row.date, startDate, endDate)), [endDate, rows, startDate]);
   const totalPpnKeluaran = filtered.filter((row) => row.type === "PPN Keluaran").reduce((sum, row) => sum + row.ppn, 0);
@@ -95,7 +96,7 @@ export function AccountingTaxReport({ rows }: { rows: TaxRow[] }) {
               </TableRow>
             ))}
             {filtered.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">Gak ada transaksi kena PPN di periode ini.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">Tidak ada transaksi kena PPN di periode ini.</TableCell></TableRow>
             ) : null}
           </TableBody>
         </Table>

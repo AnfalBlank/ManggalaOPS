@@ -94,7 +94,7 @@ export function WhatsappReminderButton({
         <DialogHeader>
           <DialogTitle>Kirim pengingat lewat WhatsApp</DialogTitle>
           <DialogDescription>
-            Pesan dibuka di WhatsApp buat dikirim ke nomor klien. Kamu bisa ubah dulu isinya sebelum kirim.
+            Pesan dibuka di WhatsApp buat dikirim ke nomor klien. Anda bisa ubah dulu isinya sebelum kirim.
           </DialogDescription>
         </DialogHeader>
 
@@ -139,7 +139,7 @@ export function WhatsappReminderButton({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Jenis awal dipilih sesuai status tagihan. Ganti jenis buat bikin ulang pesannya.
+              Jenis awal dipilih sesuai status tagihan. Ganti jenis buat buat ulang pesannya.
             </p>
           </div>
 

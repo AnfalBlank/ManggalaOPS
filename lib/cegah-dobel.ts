@@ -20,7 +20,7 @@ export async function cekNomorPoKlien(k: Konek, clientId: number, poNumber: stri
   const rows = await k.select({ id: clientPos.id, poNumber: clientPos.poNumber }).from(clientPos).where(eq(clientPos.clientId, clientId));
   const target = normalNomor(poNumber);
   const kembar = rows.filter((r) => r.id !== kecualiId && normalNomor(r.poNumber) === target);
-  if (kembar.length > 0) throw new ValidationError(`Nomor PO "${poNumber}" udah dipakai buat klien ini. Cek lagi, mungkin PO-nya udah dicatat.`);
+  if (kembar.length > 0) throw new ValidationError(`Nomor PO "${poNumber}" sudah dipakai buat klien ini. Periksa lagi, mungkin PO-nya sudah dicatat.`);
 }
 
 // Total semua tagihan 1 PO klien gak boleh lewat nilai PO (toleransi Rp 1 buat pecahan sen).
@@ -43,7 +43,7 @@ export async function cekNilaiPoCukup(k: Konek, clientPoId: number, nilaiBaru: n
   if (nilaiBaru <= 0) return;
   const [r] = await k.select({ total: sql<number>`coalesce(sum(${invoices.total}), 0)` }).from(invoices).where(eq(invoices.clientPoId, clientPoId));
   const total = Number(r?.total ?? 0);
-  if (total > nilaiBaru + 1) throw new ValidationError(`Nilai PO gak boleh di bawah total tagihan yang udah terbit (${formatCurrency(total)}).`);
+  if (total > nilaiBaru + 1) throw new ValidationError(`Nilai PO tidak boleh di bawah total tagihan yang sudah terbit (${formatCurrency(total)}).`);
 }
 
 // Barang yang dikirim (surat jalan yang gak dibatalkan) gak boleh lewat jumlah di PO.
@@ -58,7 +58,7 @@ export async function cekSisaKirimPo(k: Konek, clientPoId: number) {
   for (const item of items) {
     const dikirim = Number(kirim.find((x) => x.itemId === item.id)?.qty ?? 0);
     if (dikirim > item.qty) {
-      throw new ValidationError(`"${item.description.split("\n")[0]}" di PO cuma ${item.qty} ${item.unit ?? ""}, total surat jalan jadi ${dikirim}. Cek surat jalan lain yang udah dibikin.`);
+      throw new ValidationError(`"${item.description.split("\n")[0]}" di PO hanya ${item.qty} ${item.unit ?? ""}, total surat jalan jadi ${dikirim}. Cek surat jalan lain yang sudah dibuat.`);
     }
   }
 }
@@ -70,7 +70,7 @@ export async function cekSuratJalanTagihan(k: Konek, invoiceId: number) {
     .from(deliveryOrders)
     .where(and(eq(deliveryOrders.invoiceId, invoiceId), ne(deliveryOrders.status, "Cancelled")));
   if (rows.length > 1) {
-    throw new ValidationError(`Tagihan ini udah punya surat jalan (${rows.map((r) => r.nomor ?? `#${r.id}`).join(", ")}). Ubah surat jalan yang udah ada, atau batalkan dulu.`);
+    throw new ValidationError(`Tagihan ini sudah punya surat jalan (${rows.map((r) => r.nomor ?? `#${r.id}`).join(", ")}). Ubah surat jalan yang sudah ada, atau batalkan dulu.`);
   }
 }
 
@@ -80,5 +80,5 @@ export async function cekBayarTagihan(k: Konek, invoiceId: number) {
   if (!inv) throw new ValidationError("Tagihan tidak ditemukan");
   const [r] = await k.select({ paid: sql<number>`coalesce(sum(${payments.amount}), 0)` }).from(payments).where(eq(payments.invoiceId, invoiceId));
   const paid = Number(r?.paid ?? 0);
-  if (paid > (inv.total ?? 0) + 1) throw new ValidationError(`Jumlah bayar lebih dari sisa tagihan. Total tagihan ${formatCurrency(inv.total ?? 0)}, yang udah dibayar jadi ${formatCurrency(paid)}.`);
+  if (paid > (inv.total ?? 0) + 1) throw new ValidationError(`Jumlah bayar lebih dari sisa tagihan. Total tagihan ${formatCurrency(inv.total ?? 0)}, yang sudah dibayar jadi ${formatCurrency(paid)}.`);
 }

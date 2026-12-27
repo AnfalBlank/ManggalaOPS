@@ -14,7 +14,7 @@ export async function GET() {
     await requireRole(["admin"]);
     return NextResponse.json(await getAppSettings());
   } catch (error) {
-    return toErrorResponse(error, "Gagal ngambil setelan");
+    return toErrorResponse(error, "Gagal mengambil setelan");
   }
 }
 
@@ -77,6 +77,6 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ ok: true, data: await getAppSettings() });
   } catch (error) {
-    return toErrorResponse(error, "Gagal nyimpen setelan");
+    return toErrorResponse(error, "Gagal menyimpan setelan");
   }
 }

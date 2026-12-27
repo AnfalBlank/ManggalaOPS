@@ -30,6 +30,9 @@ const tgl = (d: string | Date | null | undefined) => (d ? format(new Date(d), "d
 import type { InvoiceListItem, LeadListItem, PaymentListItem } from "@/lib/types";
 import { labelStatus, namaProyek } from "@/lib/label-status";
 import { isWithinPeriod, type FilterPeriod } from "@/lib/view-filters";
+import { MenuAksi } from "@/components/ui/menu-aksi";
+import { PenagihanBadge } from "@/components/invoices/penagihan-badge";
+import { PenagihanDialog } from "@/components/invoices/penagihan-dialog";
 
 type ClientOption = { id: number; name: string };
 type InvoiceOption = { id: number; code: string };
@@ -171,7 +174,7 @@ export function FilterableLeadsTable({ leads, clients, filters }: { leads: LeadL
                   />
                 </TableCell>
                 <TableCell className="text-right">{tgl(lead.createdAt)}</TableCell>
-                <TableCell className="text-right"><LeadRowActions row={lead} clients={clients} /></TableCell>
+                <TableCell className="text-right"><MenuAksi><LeadRowActions row={lead} clients={clients} /></MenuAksi></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -294,10 +297,13 @@ export function FilterableInvoicesTable({
                     invoice.status === "Partially Paid" ? "bg-amber-100 text-amber-700 border-none" :
                     "bg-slate-100 text-slate-700 border-none"
                   }>{labelStatus(invoice.status)}</Badge>
+                  <PenagihanBadge ringkasan={invoice.penagihan} lunas={invoice.status === "Paid"} />
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
                     <DownloadInvoiceLetterButton payload={{ id: invoice.code, client: invoice.clientName, project: namaProyek(invoice.projectName), date: invoice.date ? new Date(invoice.date) : new Date(), dueDate: invoice.dueDate ? new Date(invoice.dueDate) : null, companyName: settings.companyName, companyEmail: settings.companyEmail, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, paymentMethod: invoice.paymentMethod, attachment: invoice.attachment, subject: invoice.subject, recipientName: invoice.recipientName, recipientCompany: invoice.recipientCompany, recipientAddress: invoice.recipientAddress, introduction: invoice.introduction, terms: invoice.terms, closingNote: invoice.closingNote, signatoryName: invoice.signatoryName || settings.defaultSignatoryName, signatoryTitle: invoice.signatoryTitle || settings.defaultSignatoryTitle, signatureImageUrl: settings.signatureImageUrl, stampImageUrl: settings.stampImageUrl, items: invoice.items, subtotal: invoice.subtotal, ppn: invoice.tax, total: invoice.total, amountPaid: invoice.amountPaid, outstandingAmount: invoice.outstandingAmount, status: invoice.status, clientPoNumber: invoice.clientPoNumber ?? null }} />
+                    <MenuAksi>
+                    {invoice.status !== "Paid" ? <PenagihanDialog invoiceId={invoice.id} nomor={invoice.code} /> : null}
                     <GenerateDeliveryFromInvoiceButton invoiceId={invoice.id} />
                     <WhatsappReminderButton
                       invoice={{
@@ -324,12 +330,12 @@ export function FilterableInvoicesTable({
                       <Link
                         href={`/payments?q=${encodeURIComponent(invoice.code)}`}
                         title="Kwitansi (per pembayaran)"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-200 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
                       >
-                        <Receipt className="size-4" />
+                        <Receipt className="size-4 text-emerald-600" /> Kwitansi
                       </Link>
                     ) : null}
                     <InvoiceRowActions row={invoice} clients={clients} />
+                    </MenuAksi>
                   </div>
                 </TableCell>
               </TableRow>
@@ -414,7 +420,7 @@ export function FilterablePaymentsTable({ payments, clients, invoices, settings,
                 <TableCell className="text-right">{formatCurrency(payment.amount)}</TableCell>
                 <TableCell className="text-right">{tgl(payment.date)}</TableCell>
                 <TableCell className="text-center"><DownloadKwitansiButton payload={{ id: payment.code, client: payment.clientName, amount: payment.amount, description: `Pembayaran tagihan ${payment.invoiceCode}`, companyName: settings.companyName, companyEmail: settings.companyEmail, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, signatoryName: settings.defaultSignatoryName, signatoryTitle: settings.defaultSignatoryTitle, signatureImageUrl: settings.signatureImageUrl, stampImageUrl: settings.stampImageUrl }} /></TableCell>
-                <TableCell className="text-right"><PaymentRowActions row={payment} clients={clients} invoices={invoices} /></TableCell>
+                <TableCell className="text-right"><MenuAksi><PaymentRowActions row={payment} clients={clients} invoices={invoices} /></MenuAksi></TableCell>
               </TableRow>
             ))}
           </TableBody>

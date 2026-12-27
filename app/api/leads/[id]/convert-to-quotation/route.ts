@@ -45,7 +45,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           // payload lama yang gak bisa dibaca: cukup pesan umum
         }
         return NextResponse.json(
-          { error: `Calon klien ini udah pernah dibikinin penawaran${nomor}.`, perluKonfirmasi: true },
+          { error: `Calon klien ini sudah pernah dibuatkan penawaran${nomor}.`, perluKonfirmasi: true },
           { status: 409 },
         );
       }

@@ -46,7 +46,7 @@ export function LoginForm() {
           router.push(next.startsWith("/") ? next : "/");
           router.refresh();
         } catch {
-          setSalah("Gak bisa terhubung ke server. Cek internet lalu coba lagi.");
+          setSalah("Tidak bisa terhubung ke server. Cek internet lalu coba lagi.");
         } finally {
           setLoading(false);
         }

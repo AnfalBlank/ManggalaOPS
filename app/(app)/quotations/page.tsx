@@ -11,6 +11,8 @@ import { formatCurrency } from "@/lib/format";
 import { getClientOptions } from "@/lib/options";
 import { getClientPoList } from "@/lib/po";
 import { getAppSettings } from "@/lib/settings";
+import { BarisKpi } from "@/components/cards/baris-kpi";
+import { pesanError } from "@/lib/pesan-error";
 
 export default async function QuotationsPage({ searchParams }: { searchParams?: Promise<{ q?: string; period?: string; type?: string }> }) {
   try {
@@ -28,18 +30,18 @@ export default async function QuotationsPage({ searchParams }: { searchParams?: 
       <PageWrapper>
         <PageHeader title="Penawaran" description={<>Penawaran harga ke klien. Begitu klien kirim PO atau kontrak, klik &ldquo;Catat PO klien&rdquo;.</>} actions={<QuotationDialog clients={clients} projects={projects.map((project) => ({ id: project.id, name: project.name, clientId: project.clientId, clientName: project.clientName }))} />} />
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <BarisKpi kolom={4} className="mb-6">
           <ClickableStatCard href="/quotations" title="Semua penawaran" value={totalQuotations} hint="Lihat semua penawaran" icon={<FileSignature className="size-5" />} accentClassName="bg-blue-50 text-blue-600" />
           <ClickableStatCard href="/quotations?type=Accepted" title="Diterima" value={acceptedQuotations} hint="Penawaran yang diterima klien" icon={<CheckCircle className="size-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
           <ClickableStatCard href="/quotations?type=Sent" title="Nilai nunggu jawaban" value={formatCurrency(pendingValue)} hint="Penawaran terkirim, belum ada jawaban" icon={<Clock className="size-5" />} accentClassName="bg-amber-50 text-amber-600" />
           <ClickableStatCard href="/quotations?type=Rejected" title="Ditolak" value={rejectedQuotations} hint="Penawaran yang ditolak klien" icon={<FileX className="size-5" />} accentClassName="bg-rose-50 text-rose-600" />
-        </div>
+        </BarisKpi>
 
         <div className="surface p-4 md:p-5">
           {quotations.length === 0 ? (
             <EmptyState
               title="Belum ada penawaran"
-              description="Penawaran yang dibikin tim sales bakal muncul di sini."
+              description="Penawaran yang dibuat tim sales akan muncul di sini."
             />
           ) : (
             <QuotationActionsTable poByQuotation={poByQuotation} quotations={quotations} clients={clients} projects={projects.map((project) => ({ id: project.id, name: project.name, clientId: project.clientId, clientName: project.clientName }))} settings={{ companyName: settings.companyName, companyEmail: settings.companyEmail, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, defaultSignatoryName: settings.defaultSignatoryName, defaultSignatoryTitle: settings.defaultSignatoryTitle, signatureImageUrl: settings.signatureImageUrl, stampImageUrl: settings.stampImageUrl, quotationSignatoryName: settings.quotationSignatoryName, quotationSignatoryTitle: settings.quotationSignatoryTitle, quotationSignatureImageUrl: settings.quotationSignatureImageUrl }} filters={{ initialQuery: params.q, initialPeriod: (params.period as "all" | "30d" | "month" | "year") ?? "all", initialType: params.type ?? "all" }} />
@@ -52,7 +54,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams?: 
       <PageWrapper>
         <ErrorState
           title="Gagal memuat penawaran"
-          description={error instanceof Error ? error.message : "Ada error waktu membaca data penawaran."}
+          description={pesanError(error, "Ada error waktu membaca data penawaran.")}
         />
       </PageWrapper>
     );

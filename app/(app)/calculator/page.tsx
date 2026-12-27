@@ -7,7 +7,7 @@ export default function CalculatorPage() {
   return (
     <PageWrapper>
       <RoleGuard allow={["admin", "finance", "sales", "project_manager"]}>
-        <PageHeader title="Kalkulator untung" description={<>Hitung perkiraan untung dan PPN sebelum bikin penawaran.</>} />
+        <PageHeader title="Kalkulator untung" description={<>Hitung perkiraan untung dan PPN sebelum buat penawaran.</>} />
         
         <CalculatorPnL />
       </RoleGuard>

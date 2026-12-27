@@ -31,7 +31,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     await audit({ userId: user.id, action: "client.update", entity: "client", entityId: clientId, payload: { name } });
     return NextResponse.json({ ok: true, data: await getClients() });
   } catch (error) {
-    return toErrorResponse(error, "Gagal nyimpen data klien");
+    return toErrorResponse(error, "Gagal menyimpan data klien");
   }
 }
 

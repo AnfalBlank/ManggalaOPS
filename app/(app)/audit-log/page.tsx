@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ErrorState } from "@/components/ui/state";
 import { db } from "@/db";
 import { auditLog, users } from "@/db/schema";
+import { pesanError } from "@/lib/pesan-error";
 
 export default async function AuditLogPage() {
   try {
@@ -31,7 +32,7 @@ export default async function AuditLogPage() {
     return (
       <PageWrapper>
         <RoleGuard allow={["admin"]}>
-          <PageHeader title="Log aktivitas" description={<>Siapa bikin, ubah, atau hapus data, plus riwayat login (500 catatan terbaru).</>} />
+          <PageHeader title="Log aktivitas" description={<>Siapa buat, ubah, atau hapus data, plus riwayat login (500 catatan terbaru).</>} />
           <AuditLogTable
             rows={rows.map((row) => ({
               id: row.id,
@@ -54,7 +55,7 @@ export default async function AuditLogPage() {
       <PageWrapper>
         <ErrorState
           title="Gagal memuat log aktivitas"
-          description={error instanceof Error ? error.message : "Ada masalah pas ngambil log aktivitas."}
+          description={pesanError(error, "Terjadi kendala saat memuat log aktivitas. Periksa koneksi, lalu muat ulang halaman.")}
         />
       </PageWrapper>
     );

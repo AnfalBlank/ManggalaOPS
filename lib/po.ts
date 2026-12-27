@@ -67,17 +67,17 @@ function hitungTahap(p: {
 
   const supplier: Tahap =
     p.supplierTotal === 0
-      ? { kunci: "supplier", label: "PO ke supplier", keadaan: p.qtyDikirim > 0 ? "lewat" : "belum", keterangan: p.qtyDikirim > 0 ? "Gak pakai supplier" : "Belum dipesan" }
+      ? { kunci: "supplier", label: "PO ke supplier", keadaan: p.qtyDikirim > 0 ? "lewat" : "belum", keterangan: p.qtyDikirim > 0 ? "Tidak pakai supplier" : "Belum dipesan" }
       : p.supplierBelumDiterima > 0
         ? { kunci: "supplier", label: "PO ke supplier", keadaan: "jalan", keterangan: `${p.supplierBelumDiterima} dari ${p.supplierTotal} belum datang` }
-        : { kunci: "supplier", label: "PO ke supplier", keadaan: "beres", keterangan: "Barang udah diterima" };
+        : { kunci: "supplier", label: "PO ke supplier", keadaan: "beres", keterangan: "Barang sudah diterima" };
   const kirim: Tahap = terkirimSemua
     ? { kunci: "kirim", label: "Surat jalan", keadaan: "beres", keterangan: "Terkirim semua" }
     : p.qtyDikirim > 0
       ? { kunci: "kirim", label: "Surat jalan", keadaan: "jalan", keterangan: `${p.qtyDikirim} dari ${p.qtyTotal} terkirim` }
       : { kunci: "kirim", label: "Surat jalan", keadaan: "belum", keterangan: "Belum dikirim" };
   const tagih: Tahap = tertagihSemua
-    ? { kunci: "tagih", label: "Tagihan", keadaan: "beres", keterangan: "Udah ditagih semua" }
+    ? { kunci: "tagih", label: "Tagihan", keadaan: "beres", keterangan: "Sudah ditagih semua" }
     : p.ditagih > 0
       ? { kunci: "tagih", label: "Tagihan", keadaan: "jalan", keterangan: "Ditagih sebagian" }
       : { kunci: "tagih", label: "Tagihan", keadaan: "belum", keterangan: "Belum ditagih" };
@@ -87,7 +87,7 @@ function hitungTahap(p: {
       ? { kunci: "bayar", label: "Pembayaran", keadaan: "jalan", keterangan: "Dibayar sebagian" }
       : { kunci: "bayar", label: "Pembayaran", keadaan: "belum", keterangan: "Belum dibayar" };
 
-  const tahap = [{ kunci: "po", label: "PO klien", keadaan: "beres", keterangan: "Udah dicatat" } as Tahap, supplier, kirim, tagih, bayar];
+  const tahap = [{ kunci: "po", label: "PO klien", keadaan: "beres", keterangan: "Sudah dicatat" } as Tahap, supplier, kirim, tagih, bayar];
 
   if (p.closedAt) return { tahap, posisi: "Ditutup", selesai: true };
   if (terkirimSemua && lunas) return { tahap, posisi: "Selesai", selesai: true };

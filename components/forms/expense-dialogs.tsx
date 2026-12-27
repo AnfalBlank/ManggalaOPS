@@ -20,6 +20,7 @@ import { formatMoneyInput, parseMoneyInput } from "@/lib/money";
 import { expenseCategoryOptions, labelKategori, LABEL_MODE_PPN } from "@/lib/expense-categories";
 import { computeExpenseTax, normalizeExpenseTaxMode } from "@/lib/expense-tax";
 import { labelStatus } from "@/lib/label-status";
+import { hariIniLokal, keTanggalLokal } from "@/lib/tanggal-lokal";
 
 type PaymentAccount = { code: string; name: string; balance: number };
 type ProjectOption = { id: number; name: string; clientName?: string };
@@ -69,7 +70,7 @@ function labelKategoriPilihan(value: string) {
   return value === "__custom" ? "Lainnya (tulis sendiri)..." : labelKategori(value);
 }
 
-const hariIni = () => new Date().toISOString().slice(0, 10);
+const hariIni = hariIniLokal;
 
 type Isi = {
   date: string;
@@ -112,7 +113,7 @@ function isiAwal(expense: Expense | null, paymentAccounts: PaymentAccount[], baw
   }
   const kategoriBaku = expenseCategoryOptions.includes(expense.category as never);
   return {
-    date: new Date(expense.date).toISOString().slice(0, 10),
+    date: keTanggalLokal(expense.date),
     category: kategoriBaku ? expense.category : "__custom",
     customCategory: kategoriBaku ? "" : expense.category,
     description: expense.description,
@@ -289,7 +290,7 @@ function FormPengeluaran({
                   <div className="min-w-0">
                     <p className="line-clamp-2 text-sm font-medium whitespace-pre-line">{b.description}</p>
                     <p className="text-xs text-muted-foreground">
-                      {sisa === 0 ? "Udah dibeli semua" : `Belum dibeli ${sisa} dari ${b.qty} ${b.unit}`}
+                      {sisa === 0 ? "Sudah dibeli semua" : `Belum dibeli ${sisa} dari ${b.qty} ${b.unit}`}
                     </p>
                   </div>
                   <Input
@@ -306,7 +307,7 @@ function FormPengeluaran({
               );
             })}
           </div>
-          <p className="text-xs text-muted-foreground">Isi jumlahnya biar ketahuan barang mana yang belum dibeli. Belanja lewat PO supplier gak perlu diisi di sini.</p>
+          <p className="text-xs text-muted-foreground">Isi jumlahnya agar ketahuan barang mana yang belum dibeli. Belanja lewat PO supplier tidak perlu diisi di sini.</p>
         </div>
       ) : null}
       <div className="grid gap-2"><Label>Tanggal</Label><Input type="date" value={isi.date} onChange={(e) => ubah({ date: e.target.value })} /></div>
@@ -369,22 +370,35 @@ type DialogProps = {
   suppliers?: SupplierNama[];
 };
 
-export function CreateExpenseDialog({ paymentAccounts = [], projects = [], poKlien = [], poSupplier = [], suppliers = [] }: DialogProps) {
+export type IsiAwalPengeluaran = { supplierPoId?: number; clientPoId?: number; amount?: number; description?: string; supplierName?: string; category?: string };
+
+export function CreateExpenseDialog({ paymentAccounts = [], projects = [], poKlien = [], poSupplier = [], suppliers = [], bawaan, tombol }: DialogProps & { bawaan?: IsiAwalPengeluaran; tombol?: React.ReactElement }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [isi, setIsi] = useState<Isi>(() => isiAwal(null, paymentAccounts));
+  const isiBawaan = (): Partial<Isi> | undefined =>
+    bawaan
+      ? {
+          ...(bawaan.supplierPoId ? { supplierPoId: String(bawaan.supplierPoId) } : {}),
+          ...(bawaan.clientPoId ? { clientPoId: String(bawaan.clientPoId) } : {}),
+          ...(bawaan.amount ? { amount: String(Math.round(bawaan.amount)) } : {}),
+          ...(bawaan.description ? { description: bawaan.description } : {}),
+          ...(bawaan.supplierName ? { supplierName: bawaan.supplierName } : {}),
+          ...(bawaan.category ? { category: bawaan.category } : {}),
+        }
+      : undefined;
+  const [isi, setIsi] = useState<Isi>(() => isiAwal(null, paymentAccounts, isiBawaan()));
   const ubah = (patch: Partial<Isi>) => setIsi((lama) => ({ ...lama, ...patch }));
   const { loading, dobel, setDobel, jalan } = useSimpan(async (konfirmasiDobel) => {
     await send("/api/expenses", "POST", dataKirim(isi, konfirmasiDobel));
     toast.success("Pengeluaran dicatat");
     setOpen(false);
-    setIsi(isiAwal(null, paymentAccounts));
+    setIsi(isiAwal(null, paymentAccounts, isiBawaan()));
     router.refresh();
   });
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setDobel(null); }}>
-      <DialogTrigger render={<Button className="bg-primary hover:bg-primary/90 text-white rounded-lg px-4 gap-2"><Plus className="size-4" /> Catat pengeluaran</Button>} />
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setDobel(null); if (o && bawaan) setIsi(isiAwal(null, paymentAccounts, isiBawaan())); }}>
+      <DialogTrigger render={tombol ?? <Button className="bg-primary hover:bg-primary/90 text-white rounded-lg px-4 gap-2"><Plus className="size-4" /> Catat pengeluaran</Button>} />
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Catat pengeluaran</DialogTitle>

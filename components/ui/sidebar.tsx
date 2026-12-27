@@ -73,11 +73,11 @@ function SidebarProvider({
   const [_open, _setOpen] = React.useState(defaultOpen)
   const open = openProp ?? _open
 
-  // Layar 1024-1535 px (tablet 13", laptop 13"-14"): sidebar mulai dalam mode ikon biar tabel muat.
+  // Layar 1024-1279 px (tablet 13"): sidebar mulai dalam mode ikon agar tabel muat. Laptop 1280 px ke atas (termasuk 1366): terbuka dengan nama menu.
   // Lebih lebar dari itu: terbuka. Tetap bisa dibuka/tutup manual lewat tombol menu.
   React.useEffect(() => {
     if (openProp !== undefined) return
-    const lebar = window.matchMedia("(min-width: 1536px)")
+    const lebar = window.matchMedia("(min-width: 1280px)")
     const sesuaikan = () => _setOpen(lebar.matches)
     if (!lebar.matches) sesuaikan()
     lebar.addEventListener("change", sesuaikan)
@@ -281,7 +281,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">Buka/tutup menu</span>
     </Button>
   )
 }
@@ -293,10 +293,10 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
+      aria-label="Buka/tutup menu"
       tabIndex={-1}
       onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      title="Buka/tutup menu"
       className={cn(
         "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
         "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",

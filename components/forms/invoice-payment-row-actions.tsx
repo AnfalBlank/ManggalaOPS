@@ -59,7 +59,7 @@ export function InvoiceRowActions({ row, clients }: { row: InvoiceListItem; clie
       <ConfirmDialog
         trigger={<Button variant="outline" size="sm" className="text-destructive"><Trash2 className="size-4" /> Hapus</Button>}
         title={`Hapus tagihan ${row.code}?`}
-        description="Tagihan dihapus permanen. Tagihan yang sudah ada pembayarannya gak bisa dihapus."
+        description="Tagihan dihapus permanen. Tagihan yang sudah ada pembayarannya tidak bisa dihapus."
         confirmText="Hapus"
         variant="destructive"
         onConfirm={async () => {

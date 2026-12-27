@@ -16,6 +16,7 @@ import { useUnggah } from "@/lib/unggah";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/format";
 import { parseMoneyInput } from "@/lib/money";
+import { hariIniLokal } from "@/lib/tanggal-lokal";
 
 async function kirim(url: string, method: string, body?: unknown) {
   const res = await fetch(url, {
@@ -28,10 +29,10 @@ async function kirim(url: string, method: string, body?: unknown) {
   return data;
 }
 
-const hariIni = () => new Date().toISOString().slice(0, 10);
+const hariIni = hariIniLokal;
 const tambahHari = (iso: string, n: number) => {
-  const d = new Date(iso);
-  d.setDate(d.getDate() + n);
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
 
@@ -94,9 +95,9 @@ export type ProyekPilihan = { id: number; name: string; clientId: number };
 type JenisPo = "" | "barang" | "proyek_baru" | "proyek_ada";
 
 const PILIHAN_JENIS: { value: Exclude<JenisPo, "">; judul: string; ket: string }[] = [
-  { value: "barang", judul: "Pengadaan barang", ket: "Gak bikin proyek. Dipantau dari halaman PO." },
-  { value: "proyek_baru", judul: "Proyek / jasa baru", ket: "Bikin proyek baru buat PO ini." },
-  { value: "proyek_ada", judul: "Masuk proyek yang ada", ket: "Sambung ke proyek klien ini yang udah jalan." },
+  { value: "barang", judul: "Pengadaan barang", ket: "Tidak buat proyek. Dipantau dari halaman PO." },
+  { value: "proyek_baru", judul: "Proyek / jasa baru", ket: "Buat proyek baru buat PO ini." },
+  { value: "proyek_ada", judul: "Masuk proyek yang ada", ket: "Sambung ke proyek klien ini yang sudah jalan." },
 ];
 
 type CatatPoProps = { penawaran: PenawaranPilihan[]; proyek?: ProyekPilihan[]; terpilih?: number; tombol?: React.ReactNode };
@@ -140,7 +141,7 @@ function CatatPoDialogForm({ penawaran, proyek = [], terpilih, tombol, onSelesai
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Catat PO / kontrak dari klien</DialogTitle>
-          <DialogDescription>Penawaran otomatis jadi &quot;Diterima&quot;. Proyek cuma dibikin kalau PO-nya proyek / jasa. Tagihan dibikin nanti dari halaman PO.</DialogDescription>
+          <DialogDescription>Penawaran otomatis jadi &quot;Diterima&quot;. Proyek hanya dibuat kalau PO-nya proyek / jasa. Tagihan dibuat nanti dari halaman PO.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           {terpilih ? (
@@ -285,7 +286,7 @@ function SuratJalanDialogForm({ poId, items, penerima, onSelesai }: SuratJalanPr
       <DialogTrigger
         render={
           <Button className="gap-2" disabled={!sisaAda}>
-            <Plus className="size-4" /> Bikin surat jalan
+            <Plus className="size-4" /> Buat surat jalan
           </Button>
         }
       />
@@ -330,7 +331,7 @@ function SuratJalanDialogForm({ poId, items, penerima, onSelesai }: SuratJalanPr
                   <div className="sm:col-span-6">
                     <p className="text-sm font-medium whitespace-pre-line line-clamp-3">{i.description}</p>
                     <p className="text-xs text-muted-foreground">
-                      PO {i.qty} {i.unit} · udah dikirim {i.dikirim} · sisa {sisa}
+                      PO {i.qty} {i.unit} · sudah dikirim {i.dikirim} · sisa {sisa}
                     </p>
                   </div>
                   <Isian label="Jumlah kirim" className="sm:col-span-2">
@@ -367,7 +368,7 @@ function SuratJalanDialogForm({ poId, items, penerima, onSelesai }: SuratJalanPr
                   notes,
                   items: items.map((i) => ({ clientPoItemId: i.id, qty: qty[i.id] ?? 0, serialNumber: seri[i.id] ?? "" })),
                 });
-                toast.success("Surat jalan dibikin");
+                toast.success("Surat jalan dibuat");
                 setOpen(false);
                 onSelesai();
                 router.refresh();
@@ -476,7 +477,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
       <DialogTrigger
         render={
           <Button variant="outline" className="gap-2">
-            <Plus className="size-4" /> Bikin PO ke supplier
+            <Plus className="size-4" /> Buat PO ke supplier
           </Button>
         }
       />
@@ -484,7 +485,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
         <DialogHeader>
           <DialogTitle>PO ke supplier</DialogTitle>
           <DialogDescription>
-            Terbitkan PO ke supplier sebelum beli barang. Barang awal = barang PO klien yang belum dibeli (harga = modal di penawaran). Hapus barang yang gak dibeli ke supplier ini.
+            Terbitkan PO ke supplier sebelum beli barang. Barang awal = barang PO klien yang belum dibeli (harga = modal di penawaran). Hapus barang yang tidak dibeli ke supplier ini.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -497,7 +498,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
                 ))}
               </datalist>
               <p className="text-xs text-muted-foreground">
-                {supplierName.trim() ? (supplierTerpilih ? "Dari daftar supplier, kontaknya udah diisi." : "Supplier baru, otomatis masuk daftar supplier.") : `${suppliers.length} supplier di daftar.`}
+                {supplierName.trim() ? (supplierTerpilih ? "Dari daftar supplier, kontaknya sudah diisi." : "Supplier baru, otomatis masuk daftar supplier.") : `${suppliers.length} supplier di daftar.`}
               </p>
             </Isian>
             <Isian label="Kontak (Up.)">
@@ -520,7 +521,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
             </Isian>
           </div>
           {items.length > 0 && rows.every((r) => !r.clientPoItemId) && items.every((i) => i.qty - (i.dibeli ?? 0) <= 0) ? (
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Semua barang PO ini udah dibeli. Tambah barang manual kalau memang perlu beli lagi.</p>
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Semua barang PO ini sudah dibeli. Tambah barang manual kalau memang perlu beli lagi.</p>
           ) : null}
           <DaftarBarisHarga rows={rows} setRows={setRows} labelHarga="Harga beli satuan" />
           <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
@@ -542,7 +543,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
               if (!(await tanyaSimpan("Buat PO supplier?"))) return;
               try {
                 await kirim(`/api/po/${poId}/supplier`, "POST", { supplierName, supplierContact, supplierPhone, supplierAddress, date, expectedDate, paymentTerms, notes, taxPercent, items: rows });
-                toast.success("PO supplier dibikin");
+                toast.success("PO supplier dibuat");
                 setOpen(false);
                 onSelesai();
                 router.refresh();
@@ -586,7 +587,7 @@ function TagihanDariPoDialogForm({ po, items, bawaan, penerima, sisaTagih, onSel
       <DialogTrigger
         render={
           <Button className="gap-2" disabled={sisaTagih <= 0}>
-            <Plus className="size-4" /> Bikin tagihan
+            <Plus className="size-4" /> Buat tagihan
           </Button>
         }
       />
@@ -647,7 +648,7 @@ function TagihanDariPoDialogForm({ po, items, bawaan, penerima, sisaTagih, onSel
                     .filter((r) => r.description.trim() && Number(r.qty) > 0)
                     .map((r) => ({ description: r.description, qty: r.qty, unit: r.unit, unitPrice: parseMoneyInput(r.unitPrice), amount: (Number(r.qty) || 0) * parseMoneyInput(r.unitPrice) })),
                 });
-                toast.success("Tagihan dibikin");
+                toast.success("Tagihan dibuat");
                 setOpen(false);
                 onSelesai();
                 router.refresh();

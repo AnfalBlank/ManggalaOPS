@@ -37,7 +37,7 @@ async function send(url: string, method: string, body?: Record<string, unknown>)
     body: body ? JSON.stringify(body) : undefined,
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error ?? "Gagal nyimpen ke server");
+  if (!response.ok) throw new Error(payload.error ?? "Gagal menyimpan ke server");
   return payload;
 }
 
@@ -60,7 +60,7 @@ function UserDialog({ user }: { user?: UserRow }) {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{isCreate ? "Tambah pengguna" : "Ubah pengguna"}</DialogTitle>
-          <DialogDescription>{isCreate ? "Bikin akun baru buat anggota tim." : "Ubah nama, email, jabatan, atau ganti password."}</DialogDescription>
+          <DialogDescription>{isCreate ? "Buat akun baru buat anggota tim." : "Ubah nama, email, jabatan, atau ganti password."}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-2"><Label>Nama</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
@@ -73,7 +73,7 @@ function UserDialog({ user }: { user?: UserRow }) {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={isCreate ? "Minimal 8 karakter" : "Kosongin kalau gak diganti"}
+              placeholder={isCreate ? "Minimal 8 karakter" : "Kosongin kalau tidak diganti"}
               className={passwordTooShort ? "border-rose-300 focus-visible:ring-rose-200" : ""}
             />
             {passwordTooShort ? (
@@ -93,7 +93,7 @@ function UserDialog({ user }: { user?: UserRow }) {
               setOpen(false);
               router.refresh();
             } catch (error) {
-              toast.error(error instanceof Error ? error.message : "Gagal nyimpen pengguna");
+              toast.error(error instanceof Error ? error.message : "Gagal menyimpan pengguna");
             } finally {
               setLoading(false);
             }

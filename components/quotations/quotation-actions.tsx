@@ -19,6 +19,7 @@ import { formatCurrency } from "@/lib/format";
 import { labelStatus, namaProyek } from "@/lib/label-status";
 import type { QuotationListItem } from "@/lib/types";
 import { isWithinPeriod, type FilterPeriod } from "@/lib/view-filters";
+import { MenuAksi } from "@/components/ui/menu-aksi";
 
 const quotationStatusOptions = [
   { label: "Semua status", value: "all" },
@@ -108,8 +109,15 @@ export function QuotationActionsTable({
                 <TableCell>{quote.clientName}<div className="text-xs text-muted-foreground">{namaProyek(quote.projectName)}</div></TableCell>
                 <TableCell>{quote.date ? format(new Date(quote.date), "dd MMM yyyy", { locale: localeId }) : "-"}<div className="text-xs text-muted-foreground">Berlaku s/d {quote.validUntil ? format(new Date(quote.validUntil), "dd MMM yyyy", { locale: localeId }) : "-"}</div></TableCell>
                 <TableCell className="text-right">{formatCurrency(quote.total)}</TableCell>
-                <TableCell className={cn("text-right font-medium", quote.totalMargin >= 0 ? "text-green-600" : "text-red-600")}>{formatCurrency(quote.totalMargin)}</TableCell>
-                <TableCell className={cn("text-right font-medium", quote.totalMargin >= 0 ? "text-green-600" : "text-red-600")}>{quote.marginPercentage.toFixed(1)}%</TableCell>
+                {/* Modal belum diisi = margin 100% palsu; tampilkan peringatan, bukan angka. */}
+                {(quote.subtotalCost ?? 0) <= 0 && (quote.total ?? 0) > 0 ? (
+                  <TableCell colSpan={2} className="text-right"><span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200" title="Isi modal tiap barang lewat Ubah agar margin terhitung">Modal belum diisi</span></TableCell>
+                ) : (
+                  <>
+                    <TableCell className={cn("text-right font-medium", quote.totalMargin >= 0 ? "text-green-600" : "text-red-600")}>{formatCurrency(quote.totalMargin)}</TableCell>
+                    <TableCell className={cn("text-right font-medium", quote.totalMargin >= 0 ? "text-green-600" : "text-red-600")}>{quote.marginPercentage.toFixed(1)}%</TableCell>
+                  </>
+                )}
                 <TableCell className="text-center">
                   <InlineStatusSelect
                     currentStatus={quote.status}
@@ -164,7 +172,7 @@ export function QuotationActionsTable({
                         tombol={<button className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white">Catat PO klien</button>}
                       />
                     ) : null}
-                    <QuotationRowActions quotation={quote} clients={clients} projects={projects} />
+                    <MenuAksi><QuotationRowActions quotation={quote} clients={clients} projects={projects} /></MenuAksi>
                   </div>
                 </TableCell>
               </TableRow>

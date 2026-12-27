@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState, ErrorState } from "@/components/ui/state";
 import { UserManagement } from "@/components/users/user-management";
 import { getUsersData } from "@/lib/admin-data";
+import { pesanError } from "@/lib/pesan-error";
 
 export default async function UsersPage() {
   try {
@@ -27,7 +28,7 @@ export default async function UsersPage() {
   } catch (error) {
     return (
       <PageWrapper>
-        <ErrorState title="Gagal memuat pengguna" description={error instanceof Error ? error.message : "Ada masalah pas ngambil data pengguna."} />
+        <ErrorState title="Gagal memuat pengguna" description={pesanError(error, "Terjadi kendala saat memuat data pengguna. Periksa koneksi, lalu muat ulang halaman.")} />
       </PageWrapper>
     );
   }

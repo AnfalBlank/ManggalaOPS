@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     const data = bacaDataSupplier(await request.json());
     ensure(data.name, "Nama supplier wajib diisi");
     const kembar = await cariSupplierBernama(db, data.name);
-    ensure(!kembar, `Supplier "${kembar?.name}" udah ada di daftar`);
+    ensure(!kembar, `Supplier "${kembar?.name}" sudah ada di daftar`);
     const [baru] = await db.insert(suppliers).values({ ...data, createdAt: new Date() }).returning({ id: suppliers.id });
     await audit({ userId: user.id, action: "supplier.create", entity: "supplier", entityId: baru.id, payload: { name: data.name } });
     return NextResponse.json({ ok: true, id: baru.id });

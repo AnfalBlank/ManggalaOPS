@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { rupiahPenuh, rupiahRingkas, waktuRelatif } from "@/components/dashboard/angka";
 import type { Aktivitas, BarisKlien, DataDashboard, TahapAlur } from "@/lib/dashboard-data";
+import { namaProyek } from "@/lib/label-status";
 
 export function Panel({ judul, keterangan, aksi, children, className = "" }: { judul: string; keterangan?: ReactNode; aksi?: ReactNode; children: ReactNode; className?: string }) {
   const id = `panel-${judul.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -105,7 +106,7 @@ export function AktivitasTerbaru({ data }: { data: Aktivitas[] }) {
   return (
     <Panel judul="Aktivitas terbaru" keterangan="Yang terakhir masuk ke sistem.">
       {data.length === 0 ? (
-        <p className="px-5 pb-5 text-sm text-muted-foreground">Belum ada aktivitas. Mulai dari tambah calon klien atau bikin penawaran.</p>
+        <p className="px-5 pb-5 text-sm text-muted-foreground">Belum ada aktivitas. Mulai dari tambah calon klien atau buat penawaran.</p>
       ) : (
         <ol className="relative flex flex-col px-3 pb-3">
           {data.map((a, i) => {
@@ -144,7 +145,7 @@ export function ProyekBerjalan({ data, jumlah, rata }: { data: DataDashboard["pr
             <Link href={`/projects?q=${encodeURIComponent(p.code)}`} className="block rounded-lg px-2 py-2 outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-primary/30">
               <span className="flex items-center justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{p.name}</span>
+                  <span className="block truncate text-sm font-medium">{namaProyek(p.name)}</span>
                   <span className="block truncate text-xs text-muted-foreground">{p.clientName}</span>
                 </span>
                 <span className="shrink-0 text-right text-xs">
@@ -156,7 +157,7 @@ export function ProyekBerjalan({ data, jumlah, rata }: { data: DataDashboard["pr
                   )}
                 </span>
               </span>
-              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={p.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Progres ${p.name}`}>
+              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={p.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Progres ${namaProyek(p.name)}`}>
                 <span className="block h-full rounded-full bg-[#257de0]" style={{ width: `${Math.min(Math.max(p.progress, 0), 100)}%` }} />
               </span>
             </Link>

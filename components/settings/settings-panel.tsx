@@ -67,7 +67,7 @@ function KolomGambar({ label, nilai, onUbah }: { label: string; nilai: string | 
             const url = await mulai(file);
             if (url) {
               onUbah(url);
-              toast.success("Gambar terunggah. Tekan Simpan setelan biar kepakai.");
+              toast.success("Gambar terunggah. Tekan Simpan setelan agar kepakai.");
             }
           }}
         />
@@ -111,11 +111,11 @@ export function SettingsPanel({ initialSettings, accountOptions: dbAccountOption
         body: JSON.stringify(settings),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error ?? "Gagal nyimpen setelan");
+      if (!response.ok) throw new Error(payload.error ?? "Gagal menyimpan setelan");
       setSettings(payload.data);
       toast.success("Setelan disimpan");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal nyimpen setelan");
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan setelan");
     } finally {
       setSaving(false);
     }
@@ -144,7 +144,7 @@ export function SettingsPanel({ initialSettings, accountOptions: dbAccountOption
         </div>
       </Bagian>
 
-      <Bagian ikon={<FileText className="size-4" />} judul="Penawaran & tagihan" keterangan="Isian bawaan tiap kali bikin penawaran atau tagihan baru. Masih bisa diubah per dokumen.">
+      <Bagian ikon={<FileText className="size-4" />} judul="Penawaran & tagihan" keterangan="Isian bawaan tiap kali buat penawaran atau tagihan baru. Masih bisa diubah per dokumen.">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="grid gap-1.5"><Label>PPN bawaan (%)</Label><Input type="number" value={settings.defaultTaxPercent} onChange={(e) => update("defaultTaxPercent", Number(e.target.value) || 0)} /></div>
           <div className="grid gap-1.5"><Label>Penawaran berlaku (hari, maks 14)</Label><Input type="number" min={1} max={14} value={settings.quotationValidityDays} onChange={(e) => update("quotationValidityDays", Number(e.target.value) || 0)} /></div>
@@ -179,7 +179,7 @@ export function SettingsPanel({ initialSettings, accountOptions: dbAccountOption
         </div>
       </Bagian>
 
-      <Bagian ikon={<BookOpenCheck className="size-4" />} judul="Akun jurnal otomatis" keterangan="Akun yang dipakai waktu pembayaran, tagihan, dan pengeluaran dijurnal otomatis. Ubah cuma kalau daftar akunnya diganti.">
+      <Bagian ikon={<BookOpenCheck className="size-4" />} judul="Akun jurnal otomatis" keterangan="Akun yang dipakai waktu pembayaran, tagihan, dan pengeluaran dijurnal otomatis. Ubah hanya kalau daftar akunnya diganti.">
         <div className="grid gap-5">
           <div className="grid gap-4 sm:grid-cols-3">
             {pilihAkun("Kas", "defaultCashAccountCode")}

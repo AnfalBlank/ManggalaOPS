@@ -49,6 +49,6 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ ok: true, user: updated });
   } catch (error) {
-    return toErrorResponse(error, "Gagal nyimpen profil");
+    return toErrorResponse(error, "Gagal menyimpan profil");
   }
 }

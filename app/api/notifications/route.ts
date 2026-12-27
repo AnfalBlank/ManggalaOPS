@@ -11,7 +11,7 @@ export async function GET() {
     const data = await getNotificationsForRole(role);
     return NextResponse.json(data);
   } catch (error) {
-    return toErrorResponse(error, "Gagal ngambil notifikasi");
+    return toErrorResponse(error, "Gagal mengambil notifikasi");
   }
 }
 
@@ -28,12 +28,12 @@ export async function POST(request: NextRequest) {
 
     if (body.action === "mark-read") {
       const id = Number(body.id);
-      if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Notifikasi gak valid" }, { status: 400 });
+      if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Notifikasi tidak valid" }, { status: 400 });
       await markNotificationRead(role, id);
       return NextResponse.json({ ok: true });
     }
 
-    return NextResponse.json({ error: "Aksi gak dikenal" }, { status: 400 });
+    return NextResponse.json({ error: "Aksi tidak dikenal" }, { status: 400 });
   } catch (error) {
     return toErrorResponse(error, "Gagal ubah notifikasi");
   }

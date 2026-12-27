@@ -28,7 +28,7 @@ export async function bacaTautanBelanja(body: Record<string, unknown>): Promise<
   let projectId = body.projectId ? ensurePositiveInt(body.projectId, "Proyek") : null;
   const receiptRaw = typeof body.receiptUrl === "string" ? body.receiptUrl.trim() : "";
   const receiptUrl = receiptRaw ? receiptRaw.replace(/^\/uploads\//, "/api/uploads/") : null;
-  if (receiptUrl) ensure(POLA_NOTA.test(receiptUrl), "File nota gak valid. Unggah ulang notanya.");
+  if (receiptUrl) ensure(POLA_NOTA.test(receiptUrl), "File nota tidak valid. Unggah ulang notanya.");
 
   // Supplier / toko: diketik bebas, otomatis masuk daftar supplier. Kalau kosong & bayar PO supplier, ikut supplier PO itu.
   const namaSupplier = trimString(body.supplierName, 200);
@@ -88,7 +88,7 @@ export async function cekBelanjaDobel(opsi: {
   });
   if (sama) {
     throw new BelanjaDobelError(
-      `Kayaknya dobel: EXP-${String(sama.id).padStart(4, "0")} udah dicatat dengan tanggal & nominal yang sama${opsi.clientPoId ? " buat PO ini" : ""}. Cek dulu. Kalau memang beda belanja, pilih "Tetap simpan".`,
+      `Kayaknya dobel: EXP-${String(sama.id).padStart(4, "0")} sudah dicatat dengan tanggal & nominal yang sama${opsi.clientPoId ? " buat PO ini" : ""}. Cek dulu. Kalau memang beda belanja, pilih "Tetap simpan".`,
     );
   }
 }

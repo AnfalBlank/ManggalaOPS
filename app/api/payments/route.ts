@@ -45,14 +45,14 @@ export async function POST(request: NextRequest) {
       .where(eq(payments.invoiceId, invoiceId));
     if (referenceCode) {
       const refSama = lama.find((p) => (p.referenceCode ?? "").trim().toLowerCase() === referenceCode.trim().toLowerCase());
-      ensure(!refSama, `No. referensi "${referenceCode}" udah dipakai buat pembayaran tagihan ini. Cek lagi, mungkin udah dicatat.`);
+      ensure(!refSama, `No. referensi "${referenceCode}" sudah dipakai buat pembayaran tagihan ini. Periksa lagi, mungkin sudah dicatat.`);
     }
     if (body.konfirmasiDobel !== true) {
       const batas = Date.now() - 30 * 60 * 1000;
       const mirip = lama.find((p) => Math.abs(p.amount - amount) < 1 && new Date(p.date).getTime() >= batas);
       if (mirip) {
         return NextResponse.json(
-          { error: `Pembayaran Rp ${amount.toLocaleString("id-ID")} buat tagihan ini baru aja dicatat (kurang dari 30 menit lalu).`, perluKonfirmasi: true },
+          { error: `Pembayaran Rp ${amount.toLocaleString("id-ID")} buat tagihan ini baru saja dicatat (kurang dari 30 menit lalu).`, perluKonfirmasi: true },
           { status: 409 },
         );
       }

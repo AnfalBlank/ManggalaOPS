@@ -6,12 +6,15 @@ import { GrafikArusKas } from "@/components/dashboard/grafik-arus-kas";
 import { KartuKpi, Perubahan } from "@/components/dashboard/kartu-kpi";
 import { AktivitasTerbaru, AlurPenjualan, KlienTerbesar, ProyekBerjalan } from "@/components/dashboard/panel-beranda";
 import { PusatTindakan, UmurPiutangPanel } from "@/components/dashboard/panel-interaktif";
+import { PanelJanjiBayar } from "@/components/dashboard/panel-janji-bayar";
+import { getDaftarJanjiBayar } from "@/lib/penagihan";
 import { PageWrapper } from "@/components/layout/page-wrapper";
 import { ErrorState } from "@/components/ui/state";
 import { getDashboardData } from "@/lib/dashboard-data";
 import { bacaPeriode, PILIHAN_PERIODE } from "@/lib/periode-dashboard";
 import { getCurrentUser } from "@/lib/session-auth";
 import { cn } from "@/lib/utils";
+import { pesanError } from "@/lib/pesan-error";
 
 function sapaan() {
   const jam = Number(new Intl.DateTimeFormat("id-ID", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Jakarta" }).format(new Date()));
@@ -25,7 +28,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
   try {
     const params = (await searchParams) ?? {};
     const kode = bacaPeriode(params.periode);
-    const [d, user] = await Promise.all([getDashboardData(kode), getCurrentUser()]);
+    const [d, user, janjiBayar] = await Promise.all([getDashboardData(kode), getCurrentUser(), getDaftarJanjiBayar().catch(() => [])]);
     const lihatUang = ["admin", "finance"].includes(user?.role ?? "");
     const namaDepan = (user?.name ?? "").trim().split(/\s+/)[0] || "Tim";
     const periodeKecil = d.periode.frasa;
@@ -36,7 +39,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
       ? `${Periode} uang masuk ${rupiahRingkas(d.masuk.nilai)} dan keluar ${rupiahRingkas(d.keluar.nilai)}. ${
           d.piutang.jumlahLewat > 0
             ? `Ada ${d.piutang.jumlahLewat} tagihan lewat jatuh tempo senilai ${rupiahRingkas(d.piutang.lewat)}.`
-            : "Gak ada tagihan yang lewat jatuh tempo."
+            : "Tidak ada tagihan yang lewat jatuh tempo."
         }`
       : `${Periode} ada ${d.penawaran.jumlah} penawaran baru, ${d.jumlahNunggu} masih nunggu jawaban klien, dan ${d.po.jalan} PO masih berjalan.`;
 
@@ -157,6 +160,8 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
           </div>
         ) : null}
 
+        {lihatUang && janjiBayar.length > 0 ? <PanelJanjiBayar data={janjiBayar} /> : null}
+
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
           <PusatTindakan
             telat={d.telat}
@@ -188,7 +193,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
       <PageWrapper>
         <ErrorState
           title="Gagal memuat Beranda"
-          description={error instanceof Error ? error.message : "Ada masalah pas ngambil data Beranda."}
+          description={pesanError(error, "Terjadi kendala saat memuat data Beranda. Periksa koneksi, lalu muat ulang halaman.")}
         />
       </PageWrapper>
     );

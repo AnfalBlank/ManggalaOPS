@@ -20,7 +20,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const poId = ensurePositiveInt(id, "id");
     const po = await db.query.clientPos.findFirst({ where: eq(clientPos.id, poId) });
     ensure(po, "PO tidak ditemukan");
-    ensure(!po.closedAt, "PO ini udah ditutup");
+    ensure(!po.closedAt, "PO ini sudah ditutup");
 
     const body = await request.json();
     const poItems = await getClientPoItems(poId);
@@ -30,16 +30,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const qty = Math.floor(Number(m.qty) || 0);
       if (qty <= 0) continue;
       const item = poItems.find((i) => i.id === Number(m.clientPoItemId));
-      ensure(item, "Barang gak ada di PO ini");
+      ensure(item, "Barang tidak ada di PO ini");
       const sisa = item.qty - item.dikirim;
-      ensure(qty <= sisa, `"${item.description.split("\n")[0]}" sisa ${sisa} ${item.unit}, gak bisa kirim ${qty}`);
+      ensure(qty <= sisa, `"${item.description.split("\n")[0]}" sisa ${sisa} ${item.unit}, tidak bisa kirim ${qty}`);
       baris.push({ itemId: item.id, description: item.description, unit: item.unit, qty, serialNumber: nullableTrim(m.serialNumber, 200) });
     }
     ensure(baris.length > 0, "Isi jumlah barang yang dikirim");
 
     const settings = await getAppSettings();
     const tanggal = body.date ? new Date(body.date) : new Date();
-    ensure(!Number.isNaN(tanggal.getTime()), "Tanggal surat jalan gak valid");
+    ensure(!Number.isNaN(tanggal.getTime()), "Tanggal surat jalan tidak valid");
     const { sjId, nomor } = await db.transaction(async (tx) => {
       const nomor = await ambilNomor(tx, "SJ", tanggal);
       const [sj] = await tx

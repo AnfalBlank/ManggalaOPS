@@ -37,7 +37,7 @@ async function requestJson(url: string, method: "POST" | "PATCH" | "DELETE", bod
     body: body ? JSON.stringify(body) : undefined,
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error ?? "Gagal nyimpen ke server");
+  if (!response.ok) throw new Error(payload.error ?? "Gagal menyimpan ke server");
   return payload;
 }
 
@@ -61,7 +61,7 @@ export function LeadRowActions({ row, clients }: { row: LeadRow; clients: Client
       setOpen(false);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal nyimpen calon klien");
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan calon klien");
     }
   });
 
@@ -91,12 +91,12 @@ export function LeadRowActions({ row, clients }: { row: LeadRow; clients: Client
         });
         result = await response.json().catch(() => ({}));
       }
-      if (!response.ok) throw new Error(result.error ?? "Gagal bikin penawaran");
+      if (!response.ok) throw new Error(result.error ?? "Gagal membuat penawaran");
       toast.success(`Draf penawaran #${result.quotationId} dibuat. Lengkapi detailnya di halaman Penawaran.`);
       router.push("/quotations");
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal bikin penawaran");
+      toast.error(error instanceof Error ? error.message : "Gagal membuat penawaran");
     }
   });
 
@@ -141,14 +141,14 @@ export function LeadRowActions({ row, clients }: { row: LeadRow; clients: Client
         className="text-blue-600 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
         disabled={converting || row.status === "Lost"}
         onClick={handleConvert}
-        title="Bikin draf penawaran dari calon klien ini"
+        title="Buat draf penawaran dari calon klien ini"
       >
-        <FileSignature className="size-4" /> {converting ? "Memproses..." : "Bikin penawaran"}
+        <FileSignature className="size-4" /> {converting ? "Memproses..." : "Buat penawaran"}
       </Button>
       <ConfirmDialog
         trigger={<Button variant="outline" size="sm" className="text-destructive"><Trash2 className="size-4" /> Hapus</Button>}
         title={`Hapus calon klien "${row.serviceName}"?`}
-        description="Calon klien ini dihapus permanen. Kalau udah dipakai di proyek, gak bisa dihapus."
+        description="Calon klien ini dihapus permanen. Kalau sudah dipakai di proyek, tidak bisa dihapus."
         confirmText="Hapus"
         variant="destructive"
         onConfirm={handleDelete}

@@ -65,7 +65,7 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
       db.query.supplierPos.findFirst({ where: eq(supplierPos.clientPoId, poId) }),
       db.query.expenses.findFirst({ where: eq(expenses.clientPoId, poId) }),
     ]);
-    ensure(!sj && !inv && !sup && !belanja, "PO ini udah punya surat jalan, tagihan, PO supplier, atau belanja. Gak bisa dihapus, tutup aja.");
+    ensure(!sj && !inv && !sup && !belanja, "PO ini sudah punya surat jalan, tagihan, PO supplier, atau belanja. Tidak bisa dihapus, tutup saja.");
     await db.transaction(async (tx) => {
       await tx.delete(clientPoItems).where(eq(clientPoItems.clientPoId, poId));
       await tx.delete(clientPos).where(eq(clientPos.id, poId));

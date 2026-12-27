@@ -26,7 +26,7 @@ const STATUS_COLORS: Record<string, string> = {
   Accepted: "bg-emerald-100 text-emerald-700",
   Rejected: "bg-rose-100 text-rose-700",
   New: "bg-sky-100 text-sky-700",
-  "Follow Up": "bg-violet-100 text-violet-700",
+  "Follow Up": "bg-sky-100 text-sky-700",
   Negotiation: "bg-amber-100 text-amber-700",
   Won: "bg-emerald-100 text-emerald-700",
   Lost: "bg-rose-100 text-rose-700",

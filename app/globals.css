@@ -308,3 +308,11 @@ html[data-preloader="lewati"] [data-preloader-awal] {
     white-space: normal;
   }
 }
+
+/* Area geser tanpa scrollbar (deretan kartu di HP, isi sidebar). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

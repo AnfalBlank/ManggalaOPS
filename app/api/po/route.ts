@@ -41,11 +41,11 @@ export async function POST(request: NextRequest) {
     const quotation = await db.query.quotations.findFirst({ where: eq(quotations.id, quotationId) });
     ensure(quotation, "Penawaran tidak ditemukan");
     const ada = await db.query.clientPos.findFirst({ where: eq(clientPos.quotationId, quotationId) });
-    ensure(!ada, `Penawaran ini udah punya PO (${ada?.poNumber})`);
+    ensure(!ada, `Penawaran ini sudah punya PO (${ada?.poNumber})`);
     await cekNomorPoKlien(db, quotation.clientId, poNumber);
 
     const jenis = String(body.jenis ?? "") as JenisPo;
-    ensure(JENIS.includes(jenis), "Pilih jenis PO: pengadaan barang, proyek baru, atau proyek yang udah ada");
+    ensure(JENIS.includes(jenis), "Pilih jenis PO: pengadaan barang, proyek baru, atau proyek yang sudah ada");
     let projectId: number | null = null;
     if (jenis === "proyek_baru") {
       projectId = (await acceptQuotationAndCreateProject(quotationId)).projectId;
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
       // Cek ulang di dalam transaksi: dua klik "Simpan PO" barengan gak boleh bikin 2 PO buat 1 penawaran.
       const poPenawaran = await tx.select({ id: clientPos.id, poNumber: clientPos.poNumber }).from(clientPos).where(eq(clientPos.quotationId, quotationId));
       const lain = poPenawaran.find((p) => p.id !== po.id);
-      if (lain) throw new ValidationError(`Penawaran ini udah punya PO (${lain.poNumber})`);
+      if (lain) throw new ValidationError(`Penawaran ini sudah punya PO (${lain.poNumber})`);
       if (items.length) {
         await tx.insert(clientPoItems).values(
           items.map((i) => ({ clientPoId: po.id, description: i.description, qty: i.qty, unit: i.unit ?? "Unit", unitPrice: i.unitPrice, unitCost: i.unitCost ?? 0, amount: i.amount })),

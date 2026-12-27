@@ -166,10 +166,10 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o && invoice) onSelesai(); }}>
-      <DialogTrigger render={invoice ? <Button variant="outline" size="sm">Ubah</Button> : <Button className="gap-2"><Plus className="size-4" /> Bikin tagihan</Button>} />
+      <DialogTrigger render={invoice ? <Button variant="outline" size="sm">Ubah</Button> : <Button className="gap-2"><Plus className="size-4" /> Buat tagihan</Button>} />
       <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{invoice ? `Ubah tagihan ${invoice.code ?? ""}`.trim() : "Bikin tagihan"}</DialogTitle>
+          <DialogTitle>{invoice ? `Ubah tagihan ${invoice.code ?? ""}`.trim() : "Buat tagihan"}</DialogTitle>
           <DialogDescription>{invoice ? "Ubah isi tagihan ini. Total & PDF ikut berubah." : "Isi klien, barang/jasa yang ditagih, cara bayar, dan isi surat tagihan."}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-6">
@@ -177,7 +177,7 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               Klien ini punya PO yang belum ditagih penuh: {poKlienIni.map((po, i) => (
                 <span key={po.id}>{i > 0 ? ", " : ""}<a className="font-medium underline" href={`/po/${po.id}`}>PO {po.poNumber}</a></span>
-              ))}. Kalau tagihan ini buat PO itu, bikin dari halaman PO-nya ya, biar gak ketagih dobel.
+              ))}. Kalau tagihan ini buat PO itu, buat dari halaman PO-nya ya, agar tidak ketagih dobel.
             </div>
           ) : null}
           <div className="grid gap-4 md:grid-cols-2">
@@ -186,18 +186,6 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
             <div className="grid gap-2"><Label>Jatuh tempo</Label><Input type="date" value={dueDate} min={tanggalTerbit || undefined} onChange={(e) => setDueDate(e.target.value)} /></div>
             <div className="grid gap-2"><Label>Cara bayar</Label><Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value ?? "CBD")}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih cara bayar">{(value: string) => LABEL_CARA_BAYAR[value] ?? value}</SelectValue></SelectTrigger><SelectContent><SelectItem value="CBD">{LABEL_CARA_BAYAR.CBD}</SelectItem><SelectItem value="Term">{LABEL_CARA_BAYAR.Term}</SelectItem></SelectContent></Select></div>
             <div className="grid gap-2"><Label>PPN (%)</Label><Input type="number" min="0" step="0.01" value={taxPercent} onChange={(e) => setTaxPercent(e.target.value)} placeholder="11" /></div>
-          </div>
-
-          <div className="rounded-xl border p-4 space-y-4">
-            <h3 className="font-semibold">Isi surat tagihan</h3>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="grid gap-2"><Label>Lampiran</Label><Input value={attachment} onChange={(e) => setAttachment(e.target.value)} /></div>
-              <div className="grid gap-2"><Label>Perihal</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
-              <div className="grid gap-2"><Label>Kepada Yth.</Label><Input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} /></div>
-              <div className="grid gap-2"><Label>Perusahaan penerima</Label><Input value={recipientCompany} onChange={(e) => setRecipientCompany(e.target.value)} /></div>
-              <div className="grid gap-2 md:col-span-2"><Label>Alamat penerima</Label><Input value={recipientAddress} onChange={(e) => setRecipientAddress(e.target.value)} /></div>
-              <div className="grid gap-2 md:col-span-2"><Label>Kalimat pembuka</Label><Textarea rows={3} value={introduction} onChange={(e) => setIntroduction(e.target.value)} /></div>
-            </div>
           </div>
 
           <div className="rounded-xl border p-4 space-y-4">
@@ -218,21 +206,37 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
             </div>
           </div>
 
-          <div className="rounded-xl border p-4 space-y-4">
-            <h3 className="font-semibold">Syarat & penanda tangan</h3>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="grid gap-2 md:col-span-2"><Label>Syarat pembayaran</Label><Textarea rows={4} value={terms} onChange={(e) => setTerms(e.target.value)} /></div>
-              <div className="grid gap-2 md:col-span-2"><Label>Kalimat penutup</Label><Textarea rows={3} value={closingNote} onChange={(e) => setClosingNote(e.target.value)} /></div>
-              <div className="grid gap-2"><Label>Nama penanda tangan</Label><Input value={signatoryName} onChange={(e) => setSignatoryName(e.target.value)} /></div>
-              <div className="grid gap-2"><Label>Jabatan penanda tangan</Label><Input value={signatoryTitle} onChange={(e) => setSignatoryTitle(e.target.value)} /></div>
-            </div>
-          </div>
 
           <div className="grid gap-2 rounded-xl border bg-muted/30 p-4 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span className="font-medium">Rp {formatMoneyInput(subtotal)}</span></div>
             <div className="flex justify-between"><span>PPN ({normalizedTaxPercent}%)</span><span className="font-medium">Rp {formatMoneyInput(tax)}</span></div>
             <div className="flex justify-between text-base font-semibold"><span>Total tagihan</span><span>Rp {formatMoneyInput(total)}</span></div>
           </div>
+
+          {/* Isi surat sudah terisi otomatis dari klien & Setelan; dilipat agar yang penting (barang & total) di atas. */}
+          <details className="group rounded-xl border p-4 [&[open]>summary]:mb-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+              <span>Isi surat & penanda tangan <span className="font-normal text-muted-foreground">(sudah terisi otomatis, ubah bila perlu)</span></span>
+              <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <div className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-2"><Label>Lampiran</Label><Input value={attachment} onChange={(e) => setAttachment(e.target.value)} /></div>
+              <div className="grid gap-2"><Label>Perihal</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
+              <div className="grid gap-2"><Label>Kepada Yth.</Label><Input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} /></div>
+              <div className="grid gap-2"><Label>Perusahaan penerima</Label><Input value={recipientCompany} onChange={(e) => setRecipientCompany(e.target.value)} /></div>
+              <div className="grid gap-2 md:col-span-2"><Label>Alamat penerima</Label><Input value={recipientAddress} onChange={(e) => setRecipientAddress(e.target.value)} /></div>
+              <div className="grid gap-2 md:col-span-2"><Label>Kalimat pembuka</Label><Textarea rows={3} value={introduction} onChange={(e) => setIntroduction(e.target.value)} /></div>
+            </div>
+            <h3 className="pt-2 font-semibold">Syarat & penanda tangan</h3>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-2 md:col-span-2"><Label>Syarat pembayaran</Label><Textarea rows={4} value={terms} onChange={(e) => setTerms(e.target.value)} /></div>
+              <div className="grid gap-2 md:col-span-2"><Label>Kalimat penutup</Label><Textarea rows={3} value={closingNote} onChange={(e) => setClosingNote(e.target.value)} /></div>
+              <div className="grid gap-2"><Label>Nama penanda tangan</Label><Input value={signatoryName} onChange={(e) => setSignatoryName(e.target.value)} /></div>
+              <div className="grid gap-2"><Label>Jabatan penanda tangan</Label><Input value={signatoryTitle} onChange={(e) => setSignatoryTitle(e.target.value)} /></div>
+            </div>
+            </div>
+          </details>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => { setOpen(false); if (invoice) onSelesai(); }}>Batal</Button>

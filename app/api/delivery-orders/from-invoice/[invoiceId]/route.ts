@@ -24,20 +24,20 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ invoi
 
     const invoice = await db.query.invoices.findFirst({ where: eq(invoices.id, invoiceId) });
     if (!invoice) {
-      return NextResponse.json({ error: "Tagihan gak ketemu" }, { status: 404 });
+      return NextResponse.json({ error: "Tagihan tidak ditemukan" }, { status: 404 });
     }
 
     if (invoice.clientPoId) {
-      return NextResponse.json({ error: "Tagihan ini punya PO klien. Bikin surat jalan dari halaman PO biar sisa barang kehitung." }, { status: 400 });
+      return NextResponse.json({ error: "Tagihan ini punya PO klien. Buat surat jalan dari halaman PO agar sisa barang terhitung." }, { status: 400 });
     }
     const udahAda = await db.query.deliveryOrders.findFirst({ where: and(eq(deliveryOrders.invoiceId, invoiceId), ne(deliveryOrders.status, "Cancelled")) });
     if (udahAda) {
-      return NextResponse.json({ error: `Tagihan ini udah punya surat jalan ${nomorDokumen("SJ", udahAda.id, udahAda.nomor, udahAda.date)}. Pakai yang itu, atau batalkan dulu kalau mau bikin ulang.` }, { status: 400 });
+      return NextResponse.json({ error: `Tagihan ini sudah punya surat jalan ${nomorDokumen("SJ", udahAda.id, udahAda.nomor, udahAda.date)}. Pakai yang itu, atau batalkan dulu kalau mau buat ulang.` }, { status: 400 });
     }
 
     const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
     if (items.length === 0) {
-      return NextResponse.json({ error: "Tagihan ini gak punya barang" }, { status: 400 });
+      return NextResponse.json({ error: "Tagihan ini tidak punya barang" }, { status: 400 });
     }
 
     const client = await db.query.clients.findFirst({ where: eq(clients.id, invoice.clientId) });
@@ -91,6 +91,6 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ invoi
     await audit({ userId: user.id, action: "delivery_order.from_invoice", entity: "delivery_order", entityId: newId, payload: { invoiceId } });
     return NextResponse.json({ ok: true, deliveryOrderId: newId, data: await getDeliveryOrders() });
   } catch (error) {
-    return toErrorResponse(error, "Gagal bikin surat jalan dari tagihan");
+    return toErrorResponse(error, "Gagal membuat surat jalan dari tagihan");
   }
 }

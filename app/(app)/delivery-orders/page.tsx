@@ -11,6 +11,8 @@ import { getProjects } from "@/lib/data";
 import { getDeliveryOrders } from "@/lib/data-delivery";
 import { getClientOptions, getInvoiceOptions } from "@/lib/options";
 import { getAppSettings } from "@/lib/settings";
+import { BarisKpi } from "@/components/cards/baris-kpi";
+import { pesanError } from "@/lib/pesan-error";
 
 export default async function DeliveryOrdersPage({ searchParams }: { searchParams?: Promise<{ q?: string; period?: string; type?: string }> }) {
   try {
@@ -45,7 +47,7 @@ export default async function DeliveryOrdersPage({ searchParams }: { searchParam
         <RoleGuard allow={["admin", "sales", "finance", "project_manager"]}>
           <PageHeader
             title="Surat jalan"
-            description="Bikin dan pantau surat jalan pengiriman barang ke klien."
+            description="Buat dan pantau surat jalan pengiriman barang ke klien."
             actions={
               <DeliveryOrderDialog
                 clients={clients}
@@ -57,7 +59,7 @@ export default async function DeliveryOrdersPage({ searchParams }: { searchParam
             }
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <BarisKpi kolom={3} className="mb-6">
             <ClickableStatCard
               href="/delivery-orders?type=Draft"
               title="Draf"
@@ -78,17 +80,17 @@ export default async function DeliveryOrdersPage({ searchParams }: { searchParam
               href="/delivery-orders?type=Delivered"
               title="Terkirim"
               value={deliveredCount}
-              hint="Udah diterima klien"
+              hint="Sudah diterima klien"
               icon={<CheckCircle2 className="size-5" />}
               accentClassName="bg-emerald-50 text-emerald-600"
             />
-          </div>
+          </BarisKpi>
 
           <div className="surface p-4 md:p-5">
             {deliveries.length === 0 ? (
               <EmptyState
                 title="Belum ada surat jalan"
-                description="Bikin surat jalan pertama di sini, atau langsung dari halaman PO klien / tagihan."
+                description="Buat surat jalan pertama di sini, atau langsung dari halaman PO klien / tagihan."
               />
             ) : (
               <DeliveryOrdersTable
@@ -118,7 +120,7 @@ export default async function DeliveryOrdersPage({ searchParams }: { searchParam
   } catch (error) {
     return (
       <PageWrapper>
-        <ErrorState title="Gagal memuat surat jalan" description={error instanceof Error ? error.message : "Data surat jalan gagal dibaca. Coba muat ulang halaman."} />
+        <ErrorState title="Gagal memuat surat jalan" description={pesanError(error, "Data surat jalan gagal dibaca. Coba muat ulang halaman.")} />
       </PageWrapper>
     );
   }

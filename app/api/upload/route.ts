@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     const uploadPath = path.join(uploadsDir, filename);
     // Defense in depth: ensure final path is within uploadsDir.
     if (!uploadPath.startsWith(uploadsDir + path.sep)) {
-      return NextResponse.json({ error: "Nama file gak valid" }, { status: 400 });
+      return NextResponse.json({ error: "Nama file tidak valid" }, { status: 400 });
     }
     await writeFile(uploadPath, buffer);
 

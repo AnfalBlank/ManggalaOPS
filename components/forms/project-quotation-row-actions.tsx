@@ -73,7 +73,7 @@ export function ProjectRowActions({ project, clients }: { project: ProjectRow; c
       <ConfirmDialog
         trigger={<Button variant="outline" size="sm" className="text-destructive"><Trash2 className="size-4" /> Hapus</Button>}
         title={`Hapus proyek "${project.name}"?`}
-        description="Proyek bakal dihapus. Tagihan & pembayaran yang nyambung tetap aman, cuma kaitannya ke proyek jadi kosong."
+        description="Proyek akan dihapus. Tagihan & pembayaran yang terhubung tetap aman, hanya kaitannya ke proyek jadi kosong."
         confirmText="Hapus"
         variant="destructive"
         onConfirm={onDelete}
@@ -116,7 +116,7 @@ export function QuotationRowActions({ quotation, clients, projects }: { quotatio
       <ConfirmDialog
         trigger={<Button variant="outline" size="sm" className="text-destructive"><Trash2 className="size-4" /> Hapus</Button>}
         title={`Hapus penawaran ${quotation.code}?`}
-        description="Penawaran bakal dihapus permanen beserta semua barangnya."
+        description="Penawaran akan dihapus permanen beserta semua barangnya."
         confirmText="Hapus"
         variant="destructive"
         onConfirm={onDelete}

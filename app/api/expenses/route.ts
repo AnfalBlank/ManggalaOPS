@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     const tautan = await bacaTautanBelanja(body);
     const barang = await bacaBarangBelanja(body, tautan);
     const date = body.date ? new Date(body.date) : new Date();
-    ensure(!Number.isNaN(date.getTime()), "Tanggal gak valid");
+    ensure(!Number.isNaN(date.getTime()), "Tanggal tidak valid");
     await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, konfirmasi: body.konfirmasiDobel === true });
 
     await ensureSufficientBalance(paymentAccountCode, computedTax.totalAmount);

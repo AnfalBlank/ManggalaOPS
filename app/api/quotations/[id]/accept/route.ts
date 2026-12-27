@@ -18,15 +18,15 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ id: s
 
     // Cegah dobel: jalur lama ini bikin tagihan baru tiap dipanggil. Tolak kalau penawaran udah punya PO/tagihan.
     const poAda = await db.query.clientPos.findFirst({ where: eq(clientPos.quotationId, quotationId) });
-    ensure(!poAda, `Penawaran ini udah punya PO (${poAda?.poNumber}). Tagihan dibikin dari halaman PO.`);
+    ensure(!poAda, `Penawaran ini sudah punya PO (${poAda?.poNumber}). Tagihan dibuat dari halaman PO.`);
     const tagihanAda = await db.query.invoices.findFirst({ where: eq(invoices.quotationId, quotationId) });
-    ensure(!tagihanAda, "Penawaran ini udah punya tagihan.");
+    ensure(!tagihanAda, "Penawaran ini sudah punya tagihan.");
 
     const project = await acceptQuotationAndCreateProject(quotationId);
     const q = await db.query.quotations.findFirst({ where: eq(quotations.id, quotationId) });
     const nomorPenawaran = q ? nomorDokumen("SP", q.id, q.nomor, q.date) : `#${quotationId}`;
     const invoice = await createInvoiceFromQuotation(quotationId);
-    await createNotification({ title: "Penawaran diterima", message: `Penawaran ${nomorPenawaran} diterima: proyek #${project.projectId} dan tagihan ${invoice.nomor ?? `#${invoice.invoiceId}`} dibikin.`, type: "success", targetRole: "sales" });
+    await createNotification({ title: "Penawaran diterima", message: `Penawaran ${nomorPenawaran} diterima: proyek #${project.projectId} dan tagihan ${invoice.nomor ?? `#${invoice.invoiceId}`} dibuat.`, type: "success", targetRole: "sales" });
     await audit({ userId: user.id, action: "quotation.accept", entity: "quotation", entityId: quotationId, payload: { projectId: project.projectId, invoiceId: invoice.invoiceId } });
 
     return NextResponse.json({

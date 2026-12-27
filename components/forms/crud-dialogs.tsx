@@ -68,7 +68,7 @@ async function postJson(url: string, body: Record<string, unknown>) {
     if (!(await konfirmasi({ judul: "Sepertinya data ini sudah ada", pesan: payload.error, teksYa: "Tetap simpan" }))) throw new Error("Dibatalkan, tidak jadi disimpan");
     ({ response, payload } = await kirimSekali({ ...body, konfirmasiDobel: true }));
   }
-  if (!response.ok) throw new Error(payload.error ?? "Gagal nyimpen ke server");
+  if (!response.ok) throw new Error(payload.error ?? "Gagal menyimpan ke server");
   return payload;
 }
 
@@ -253,7 +253,7 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Catat pembayaran masuk</DialogTitle>
-          <DialogDescription>Yang muncul cuma tagihan yang belum lunas.</DialogDescription>
+          <DialogDescription>Yang muncul hanya tagihan yang belum lunas.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           {/* Client */}
@@ -282,7 +282,7 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
               </SelectTrigger>
               <SelectContent>
                 {filteredInvoices.length === 0 ? (
-                  <div className="py-3 px-4 text-sm text-muted-foreground">Gak ada tagihan yang belum lunas</div>
+                  <div className="py-3 px-4 text-sm text-muted-foreground">Tidak ada tagihan yang belum lunas</div>
                 ) : filteredInvoices.map((inv) => (
                   <SelectItem key={inv.id} value={String(inv.id)}>
                     <span className="font-medium">{inv.code}</span>

@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { labelStatus } from "@/lib/label-status";
+import { hariIniLokal } from "@/lib/tanggal-lokal";
 
 type ClientOption = { id: number; name: string; contactPerson?: string | null; address?: string | null; phone?: string | null };
 type ProjectOption = { id: number; name: string; clientId: number; clientName: string };
@@ -104,7 +105,7 @@ function DeliveryOrderDialogForm({
   const [clientId, setClientId] = useState<string>(delivery?.clientId ? String(delivery.clientId) : "");
   const [projectId, setProjectId] = useState<string>(delivery?.projectId ? String(delivery.projectId) : "");
   const [invoiceId, setInvoiceId] = useState<string>(delivery?.invoiceId ? String(delivery.invoiceId) : "");
-  const [date, setDate] = useState<string>(delivery?.date?.slice(0, 10) ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState<string>(delivery?.date?.slice(0, 10) ?? hariIniLokal());
   const [vehicleNumber, setVehicleNumber] = useState<string>(delivery?.vehicleNumber ?? "");
   const [driverName, setDriverName] = useState<string>(delivery?.driverName ?? "");
   const [shippingMethod, setShippingMethod] = useState<string>(delivery?.shippingMethod ?? "Direct Delivery");
@@ -202,12 +203,12 @@ function DeliveryOrderDialogForm({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o && delivery) onSelesai(); }}>
-      <DialogTrigger render={delivery ?<Button variant="outline" size="sm">Ubah</Button> : <Button className="gap-2"><Plus className="size-4" /> {triggerLabel ?? "Bikin surat jalan"}</Button>} />
+      <DialogTrigger render={delivery ?<Button variant="outline" size="sm">Ubah</Button> : <Button className="gap-2"><Plus className="size-4" /> {triggerLabel ?? "Buat surat jalan"}</Button>} />
       <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
-          <DialogTitle>{delivery ? "Ubah surat jalan" : "Bikin surat jalan"}</DialogTitle>
+          <DialogTitle>{delivery ? "Ubah surat jalan" : "Buat surat jalan"}</DialogTitle>
           <DialogDescription>
-            {delivery ? "Ubah data surat jalan ini." : "Isi manual, atau pilih tagihan biar penerima & barang terisi otomatis."}
+            {delivery ? "Ubah data surat jalan ini." : "Isi manual, atau pilih tagihan agar penerima & barang terisi otomatis."}
           </DialogDescription>
         </DialogHeader>
 

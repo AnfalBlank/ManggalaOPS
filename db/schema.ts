@@ -450,3 +450,31 @@ export const expensePoItems = sqliteTable('expense_po_items', {
   clientPoItemId: integer('client_po_item_id').references(() => clientPoItems.id).notNull(),
   qty: integer('qty').notNull(),
 });
+// Catatan penagihan per tagihan (0027): hasil menghubungi klien, plus tanggal janji bayar kalau ada.
+export const invoiceNotes = sqliteTable('invoice_notes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  invoiceId: integer('invoice_id').references(() => invoices.id).notNull(),
+  note: text('note').notNull(),
+  promiseDate: integer('promise_date', { mode: 'timestamp' }),
+  createdBy: integer('created_by').references(() => users.id),
+  createdAt: integer('created_at', { mode: 'timestamp' }),
+});
+
+// Jadwal termin pembayaran satu tagihan (0027). Status lunas per termin dihitung dari total pembayaran tagihan
+// secara berurutan (termin 1 dulu, lalu 2, dst), jadi pembayaran tidak perlu dipilih per termin.
+export const invoiceTerms = sqliteTable('invoice_terms', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  invoiceId: integer('invoice_id').references(() => invoices.id).notNull(),
+  sequence: integer('sequence').notNull(),
+  label: text('label').notNull(),
+  amount: real('amount').notNull(),
+  dueDate: integer('due_date', { mode: 'timestamp' }).notNull(),
+});
+
+// Setelan tambahan berbentuk kunci-nilai (0027), mis. NPWP & NITKU perusahaan untuk ekspor e-Faktur Coretax.
+// Tabel terpisah supaya tidak menambah kolom di app_settings.
+export const appKv = sqliteTable('app_kv', {
+  key: text('key').primaryKey(),
+  value: text('value'),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }),
+});

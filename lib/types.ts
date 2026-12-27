@@ -118,6 +118,8 @@ export type InvoiceListItem = {
   outstandingAmount: number;
   status: string;
   items: InvoiceItemRow[];
+  /** Ringkasan penagihan (janji bayar & termin berikutnya), diisi di halaman Tagihan. */
+  penagihan?: import("@/lib/penagihan").RingkasanPenagihan;
 };
 
 export type PaymentListItem = {

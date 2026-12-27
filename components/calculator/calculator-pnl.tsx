@@ -174,7 +174,7 @@ export function CalculatorPnL() {
     setSellIncludePpn(est.sellIncludePpn);
     setPpnRate(est.ppnRate);
     setEditingId(est.id);
-    toast.info(`Lagi ngubah "${est.name}". Klik "Simpan perubahan" kalau sudah.`);
+    toast.info(`Lagi mengubah "${est.name}". Klik "Simpan perubahan" kalau sudah.`);
   };
 
   const handleNewEstimation = () => {
@@ -243,7 +243,7 @@ export function CalculatorPnL() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-2 text-base font-semibold text-foreground"><Calculator className="size-4 text-primary" /> {editingId !== null ? "Ubah estimasi" : "Estimasi baru"}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Isi harga per unit. Centang PPN kalau harga yang kamu ketik sudah termasuk PPN.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Isi harga per unit. Centang PPN kalau harga yang Anda ketik sudah termasuk PPN.</p>
             </div>
             {editingId !== null ? <Button variant="outline" size="sm" onClick={handleNewEstimation}>Mulai baru</Button> : null}
           </div>

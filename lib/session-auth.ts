@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -66,24 +67,27 @@ export async function logoutSession() {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-export async function getCurrentUser() {
+// Dibungkus cache(): layout, halaman, dan komponen dalam satu kali buka halaman cukup sekali tanya database.
+// Sesi + user diambil dalam satu query (join), bukan dua query berurutan.
+export const getCurrentUser = cache(async () => {
   const cookieStore = await cookies();
   const sessionId = cookieStore.get(SESSION_COOKIE)?.value;
   if (!sessionId) return null;
 
-  const session = await db.query.sessions.findFirst({
-    where: eq(sessions.id, sessionId),
-  });
+  const [baris] = await db
+    .select({ user: users, expiresAt: sessions.expiresAt })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(eq(sessions.id, sessionId))
+    .limit(1);
 
-  if (!session || (session.expiresAt && new Date(session.expiresAt) < new Date())) {
-    cookieStore.delete(SESSION_COOKIE);
+  if (!baris || (baris.expiresAt && new Date(baris.expiresAt) < new Date())) {
+    try { cookieStore.delete(SESSION_COOKIE); } catch { /* di Server Component cookie tidak bisa dihapus; proxy yang urus */ }
     return null;
   }
 
-  return db.query.users.findFirst({
-    where: eq(users.id, session.userId),
-  });
-}
+  return baris.user;
+});
 
 export function validatePasswordStrength(password: string) {
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {

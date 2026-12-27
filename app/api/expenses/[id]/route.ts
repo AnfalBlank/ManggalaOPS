@@ -51,7 +51,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     // Pindah PO klien tanpa ngirim daftar barang: daftar barang lama gak berlaku lagi.
     const barang = (await bacaBarangBelanja(body, tautan)) ?? (lama.clientPoId !== tautan.clientPoId ? [] : undefined);
     const date = body.date ? new Date(body.date) : new Date();
-    ensure(!Number.isNaN(date.getTime()), "Tanggal gak valid");
+    ensure(!Number.isNaN(date.getTime()), "Tanggal tidak valid");
     await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, kecualiId: expenseId, konfirmasi: body.konfirmasiDobel === true });
 
     await ensureSufficientBalance(paymentAccountCode, computedTax.totalAmount, expenseId);

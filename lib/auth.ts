@@ -20,7 +20,7 @@ export class UnauthorizedError extends Error {
 }
 
 export class ForbiddenError extends Error {
-  constructor(message = "Gak punya akses") {
+  constructor(message = "Tidak punya akses") {
     super(message);
     this.name = "ForbiddenError";
   }
@@ -42,7 +42,7 @@ export async function requireRole(allowed: AppRole[]) {
   }
   const role = user.role as AppRole;
   if (!allowed.includes(role)) {
-    throw new ForbiddenError(`Jabatan ${roleLabels[role] ?? role} gak punya akses ke sini`);
+    throw new ForbiddenError(`Jabatan ${roleLabels[role] ?? role} tidak punya akses ke sini`);
   }
   return { user, role };
 }

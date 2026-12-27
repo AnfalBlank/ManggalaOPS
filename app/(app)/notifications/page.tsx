@@ -5,6 +5,7 @@ import { NotificationsHistory } from "@/components/notifications/notifications-h
 import { ErrorState } from "@/components/ui/state";
 import { getCurrentRole } from "@/lib/auth";
 import { getNotificationsForRole } from "@/lib/notifications";
+import { pesanError } from "@/lib/pesan-error";
 
 export default async function NotificationsPage() {
   try {
@@ -35,7 +36,7 @@ export default async function NotificationsPage() {
   } catch (error) {
     return (
       <PageWrapper>
-        <ErrorState title="Gagal memuat notifikasi" description={error instanceof Error ? error.message : "Ada masalah pas ngambil notifikasi."} />
+        <ErrorState title="Gagal memuat notifikasi" description={pesanError(error, "Terjadi kendala saat memuat notifikasi. Periksa koneksi, lalu muat ulang halaman.")} />
       </PageWrapper>
     );
   }

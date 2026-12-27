@@ -63,7 +63,7 @@ export function UmurPiutangPanel({ data, total }: { data: UmurPiutang[]; total: 
         </div>
       ) : (
         <p className="flex items-center gap-2 px-5 pb-5 text-sm text-[#006c10]">
-          <CheckCircle2 className="size-4" /> Gak ada piutang.
+          <CheckCircle2 className="size-4" /> Tidak ada piutang.
         </p>
       )}
     </section>
@@ -124,7 +124,7 @@ export function PusatTindakan({
       <div role="tabpanel" className="flex flex-col p-2">
         {tab === "telat" ? (
           telat.length === 0 ? (
-            <Kosong teks="Gak ada tagihan yang telat. Mantap." />
+            <Kosong teks="Tidak ada tagihan yang telat. Mantap." />
           ) : (
             telat.map((t) => (
               <Baris key={t.id} href={`/invoices?q=${encodeURIComponent(t.code)}`} judul={t.clientName} sub={t.code} kanan={rupiahRingkas(t.sisa)} kananPenuh={rupiahPenuh(t.sisa)}>
@@ -137,7 +137,7 @@ export function PusatTindakan({
         ) : null}
         {tab === "nunggu" ? (
           nunggu.length === 0 ? (
-            <Kosong teks="Gak ada penawaran yang nunggu jawaban." />
+            <Kosong teks="Tidak ada penawaran yang nunggu jawaban." />
           ) : (
             nunggu.map((q) => (
               <Baris key={q.id} href={`/quotations?q=${encodeURIComponent(q.code)}`} judul={q.clientName} sub={q.code} kanan={rupiahRingkas(q.total)} kananPenuh={rupiahPenuh(q.total)}>

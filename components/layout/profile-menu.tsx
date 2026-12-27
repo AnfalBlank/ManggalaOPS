@@ -40,7 +40,7 @@ export function ProfileMenu({ user }: { user?: { name: string; email: string; ro
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={async () => {
             await fetch('/api/auth/logout', { method: 'POST' });
-            toast.success('Kamu udah keluar');
+            toast.success('Anda sudah keluar');
             router.push('/login');
             router.refresh();
           }}><LogOut className="size-4 mr-2" /> Keluar</DropdownMenuItem>

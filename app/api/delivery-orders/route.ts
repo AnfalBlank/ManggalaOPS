@@ -42,15 +42,15 @@ export async function POST(request: NextRequest) {
     // Barang yang punya PO klien dikirim lewat halaman PO (biar sisa barang kehitung), bukan form bebas ini.
     if (invoiceId) {
       const inv = await db.query.invoices.findFirst({ where: eq(invoices.id, invoiceId) });
-      ensure(!inv?.clientPoId, "Tagihan ini punya PO klien. Bikin surat jalan dari halaman PO biar sisa barang kehitung.");
+      ensure(!inv?.clientPoId, "Tagihan ini punya PO klien. Buat surat jalan dari halaman PO agar sisa barang terhitung.");
     }
     if (quotationId) {
       const po = await db.query.clientPos.findFirst({ where: eq(clientPos.quotationId, quotationId) });
-      ensure(!po, `Penawaran ini udah punya PO ${po?.poNumber ?? ""}. Bikin surat jalan dari halaman PO biar sisa barang kehitung.`);
+      ensure(!po, `Penawaran ini sudah punya PO ${po?.poNumber ?? ""}. Buat surat jalan dari halaman PO agar sisa barang terhitung.`);
     }
     if (projectId) {
       const po = await db.query.clientPos.findFirst({ where: eq(clientPos.projectId, projectId) });
-      ensure(!po, `Proyek ini punya PO ${po?.poNumber ?? ""}. Bikin surat jalan dari halaman PO biar sisa barang kehitung.`);
+      ensure(!po, `Proyek ini punya PO ${po?.poNumber ?? ""}. Buat surat jalan dari halaman PO agar sisa barang terhitung.`);
     }
 
     const newId = await db.transaction(async (tx) => {
@@ -97,12 +97,12 @@ export async function POST(request: NextRequest) {
       return createdId;
     });
 
-    await createNotification({ title: "Surat jalan baru", message: `Surat jalan #${newId} udah dibuat.`, type: "info", targetRole: "project_manager" });
+    await createNotification({ title: "Surat jalan baru", message: `Surat jalan #${newId} sudah dibuat.`, type: "info", targetRole: "project_manager" });
     await audit({ userId: user.id, action: "delivery_order.create", entity: "delivery_order", entityId: newId, payload: { clientId } });
 
     return NextResponse.json({ ok: true, data: await getDeliveryOrders() });
   } catch (error) {
-    return toErrorResponse(error, "Gagal bikin surat jalan");
+    return toErrorResponse(error, "Gagal membuat surat jalan");
   }
 }
 

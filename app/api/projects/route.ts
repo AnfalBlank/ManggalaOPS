@@ -39,6 +39,6 @@ export async function POST(request: NextRequest) {
     await audit({ userId: user.id, action: "project.create", entity: "project", entityId: inserted[0]?.id, payload: { name } });
     return NextResponse.json({ ok: true, data: await getProjects() });
   } catch (error) {
-    return toErrorResponse(error, "Gagal bikin proyek");
+    return toErrorResponse(error, "Gagal membuat proyek");
   }
 }

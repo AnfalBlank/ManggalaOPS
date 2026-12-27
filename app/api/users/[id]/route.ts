@@ -60,7 +60,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const data = await db.select(userSelect).from(users).orderBy(desc(users.id));
     return NextResponse.json({ ok: true, data });
   } catch (error) {
-    return toErrorResponse(error, "Gagal nyimpen pengguna");
+    return toErrorResponse(error, "Gagal menyimpan pengguna");
   }
 }
 

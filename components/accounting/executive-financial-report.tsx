@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/format";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
+import { awalBulanLokal, hariIniLokal } from "@/lib/tanggal-lokal";
 
 type AccountRow = { code: string; name: string; type: string; balance: number };
 
@@ -28,20 +29,28 @@ function formatPeriodLabel(startDate: string, endDate: string) {
   return `Periode Tutup Buku: ${end.toLocaleDateString("id-ID", { month: "long", year: "numeric" })}`;
 }
 
-export function ExecutiveFinancialReport({ accounts }: { accounts: AccountRow[] }) {
-  const [startDate, setStartDate] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
-  const [periodAccounts, setPeriodAccounts] = useState<AccountRow[]>(accounts);
-  const [cutoffAccounts, setCutoffAccounts] = useState<AccountRow[]>(accounts);
+type DataLaporan = { kunci: string; period: AccountRow[]; cutoff: AccountRow[] };
+
+// Angka baru ditampilkan setelah data periode yang dipilih selesai diambil. Dulu sempat tampil angka sepanjang masa
+// berlabel "periode ini" selama beberapa detik, jadi bisa salah baca.
+export function ExecutiveFinancialReport() {
+  const [startDate, setStartDate] = useState(awalBulanLokal);
+  const [endDate, setEndDate] = useState(hariIniLokal);
+  const [data, setData] = useState<DataLaporan | null>(null);
+  const [gagal, setGagal] = useState<string | null>(null);
+  const kunci = `${startDate}|${endDate}`;
+  const memuat = data?.kunci !== kunci && gagal !== kunci;
+  const periodAccounts = useMemo(() => (data?.kunci === kunci ? data.period : []), [data, kunci]);
+  const cutoffAccounts = useMemo(() => (data?.kunci === kunci ? data.cutoff : []), [data, kunci]);
 
   useEffect(() => {
-    fetch(`/api/accounting/executive-report?startDate=${startDate}&endDate=${endDate}`)
-      .then((response) => response.json())
-      .then((payload) => {
-        if (payload.periodAccounts) setPeriodAccounts(payload.periodAccounts);
-        if (payload.cutoffAccounts) setCutoffAccounts(payload.cutoffAccounts);
-      })
-      .catch(() => null);
+    if (!startDate || !endDate) return;
+    const batal = new AbortController();
+    fetch(`/api/accounting/executive-report?startDate=${startDate}&endDate=${endDate}`, { signal: batal.signal })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
+      .then((payload) => setData({ kunci: `${startDate}|${endDate}`, period: payload.periodAccounts ?? [], cutoff: payload.cutoffAccounts ?? [] }))
+      .catch((error) => { if (!batal.signal.aborted && error?.name !== "AbortError") setGagal(`${startDate}|${endDate}`); });
+    return () => batal.abort();
   }, [startDate, endDate]);
 
   const incomeStatement = useMemo(() => {
@@ -157,7 +166,7 @@ export function ExecutiveFinancialReport({ accounts }: { accounts: AccountRow[] 
           <h2 className="text-lg md:text-xl font-semibold tracking-tight text-foreground">Laporan Keuangan Eksekutif PT. Manggala Utama Indonesia</h2>
           <p className="text-sm text-muted-foreground">{periodLabel}</p>
         </div>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-white" onClick={exportPdf}><FileText className="size-4" /> Lihat PDF</Button>
+        <Button className="gap-2" disabled={memuat || gagal === kunci} onClick={exportPdf}><FileText className="size-4" /> Lihat PDF</Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -165,6 +174,13 @@ export function ExecutiveFinancialReport({ accounts }: { accounts: AccountRow[] 
         <div className="space-y-2"><Label>Periode akhir / tutup buku</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></div>
       </div>
 
+      {gagal === kunci ? (
+        <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">Laporan periode ini tidak dapat dimuat. Periksa koneksi, lalu ganti tanggal atau muat ulang halaman.</p>
+      ) : memuat ? (
+        <p className="text-sm text-muted-foreground" role="status">Menghitung laporan periode ini…</p>
+      ) : null}
+
+      <div className={memuat ? "pointer-events-none select-none opacity-40 blur-[1px] transition" : "transition"} aria-busy={memuat}>
       <Card>
         <CardContent className="p-0 overflow-hidden">
           <div className="p-4 font-bold text-lg">A. LAPORAN LABA RUGI</div>
@@ -204,6 +220,7 @@ export function ExecutiveFinancialReport({ accounts }: { accounts: AccountRow[] 
           </table>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

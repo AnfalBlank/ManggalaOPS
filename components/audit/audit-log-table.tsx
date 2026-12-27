@@ -116,7 +116,7 @@ export function AuditLogTable({ rows }: { rows: AuditRow[] }) {
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
-                  Gak ada catatan yang cocok.
+                  Tidak ada catatan yang cocok.
                 </TableCell>
               </TableRow>
             ) : paged.map((row) => (

@@ -32,7 +32,7 @@ export function selisihHari(dari: string, sampai: string): number {
  */
 export function salahBerlakuSampai(tanggalPenawaran: Date, berlakuSampai: string): string | null {
   const kunci = berlakuSampai.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(kunci) || Number.isNaN(Date.parse(kunci))) return "Tanggal berlaku penawaran gak valid";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(kunci) || Number.isNaN(Date.parse(kunci))) return "Tanggal berlaku penawaran tidak valid";
   const hari = selisihHari(kunciTanggal(tanggalPenawaran), kunci);
   if (hari < 1) return "Masa berlaku penawaran minimal 1 hari setelah tanggal penawaran";
   if (hari > MASA_BERLAKU_MAKS) return `Masa berlaku penawaran maksimal ${MASA_BERLAKU_MAKS} hari`;

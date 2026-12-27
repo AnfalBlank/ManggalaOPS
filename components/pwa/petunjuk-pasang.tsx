@@ -52,7 +52,7 @@ export function PetunjukPasang() {
         </p>
       ) : (
         <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
-          <p className="leading-5">Pasang ManggalaOPS di HP biar bisa dibuka seperti aplikasi.</p>
+          <p className="leading-5">Pasang ManggalaOPS di HP agar bisa dibuka seperti aplikasi.</p>
           <Button
             size="sm"
             variant="outline"

@@ -91,17 +91,17 @@ export function FinanceOverview({
           <Table className="min-w-[1050px] xl:min-w-0">
             <TableHeader className="bg-muted/50 sticky top-0 z-10 backdrop-blur-sm">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[120px] rounded-tl-xl text-xs uppercase tracking-wider">No.</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">Tanggal</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">Kategori</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">Keterangan</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">PO / nota</TableHead>
-                <TableHead className="hidden min-[1700px]:table-cell text-right text-xs uppercase tracking-wider">DPP</TableHead>
-                <TableHead className="hidden min-[1700px]:table-cell text-right text-xs uppercase tracking-wider">PPN</TableHead>
-                <TableHead className="text-right text-xs uppercase tracking-wider">Total (Rp)</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">Dibayar dari</TableHead>
-                <TableHead className="text-center text-xs uppercase tracking-wider">Status</TableHead>
-                <TableHead className="text-right w-[120px] rounded-tr-xl text-xs uppercase tracking-wider">Aksi</TableHead>
+                <TableHead className="w-[120px] rounded-tl-xl">No.</TableHead>
+                <TableHead>Tanggal</TableHead>
+                <TableHead>Kategori</TableHead>
+                <TableHead>Keterangan</TableHead>
+                <TableHead>PO / nota</TableHead>
+                <TableHead className="hidden min-[1700px]:table-cell text-right">DPP</TableHead>
+                <TableHead className="hidden min-[1700px]:table-cell text-right">PPN</TableHead>
+                <TableHead className="text-right">Total (Rp)</TableHead>
+                <TableHead>Dibayar dari</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+                <TableHead className="text-right w-[120px] rounded-tr-xl">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

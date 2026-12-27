@@ -64,7 +64,7 @@ function SupplierDialogForm({ supplier, onSelesai }: SupplierDialogProps & { onS
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{supplier ? "Ubah supplier" : "Tambah supplier"}</DialogTitle>
-          <DialogDescription>Data ini otomatis keisi waktu bikin PO ke supplier.</DialogDescription>
+          <DialogDescription>Data ini otomatis keisi waktu buat PO ke supplier.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-1.5">
@@ -122,9 +122,9 @@ function SupplierDialogForm({ supplier, onSelesai }: SupplierDialogProps & { onS
 
 const SupplierDialog = denganFormSegar(SupplierDialogForm, (p) => p.supplier ?? null);
 
-export function SupplierManagement({ suppliers, bisaHapus }: { suppliers: SupplierBaris[]; bisaHapus: boolean }) {
+export function SupplierManagement({ suppliers, bisaHapus, initialQuery = "" }: { suppliers: SupplierBaris[]; bisaHapus: boolean; initialQuery?: string }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const tampil = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? suppliers.filter((s) => `${s.name} ${s.contactPerson ?? ""} ${s.phone ?? ""} ${s.address ?? ""} ${s.notes ?? ""}`.toLowerCase().includes(q)) : suppliers;
@@ -139,7 +139,7 @@ export function SupplierManagement({ suppliers, bisaHapus }: { suppliers: Suppli
         <SupplierDialog />
       </div>
       {suppliers.length === 0 ? (
-        <p className="p-6 text-center text-sm text-muted-foreground">Belum ada supplier. Tambah di sini, atau ketik nama supplier waktu bikin PO ke supplier / catat belanja.</p>
+        <p className="p-6 text-center text-sm text-muted-foreground">Belum ada supplier. Tambah di sini, atau ketik nama supplier waktu buat PO ke supplier / catat belanja.</p>
       ) : (
         <div className="w-full overflow-x-auto rounded-xl border">
           <Table className="min-w-[760px]">

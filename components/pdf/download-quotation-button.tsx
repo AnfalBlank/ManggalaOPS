@@ -25,7 +25,7 @@ export function DownloadQuotationButton({ payload }: { payload: QuotationPdfData
           await generateQuotationPDF(payload);
         } catch (error) {
           batalkanTab();
-          toast.error(error instanceof Error ? `Gagal bikin PDF: ${error.message}` : "Gagal bikin PDF penawaran");
+          toast.error(error instanceof Error ? `Gagal membuat PDF: ${error.message}` : "Gagal membuat PDF penawaran");
         } finally {
           setLoading(false);
         }

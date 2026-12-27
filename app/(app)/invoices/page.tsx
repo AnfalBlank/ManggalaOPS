@@ -16,6 +16,9 @@ import { getCurrentUser } from "@/lib/session-auth";
 import type { AppRole } from "@/lib/auth";
 import { getAppSettings } from "@/lib/settings";
 import type { InvoiceListItem } from "@/lib/types";
+import { BarisKpi } from "@/components/cards/baris-kpi";
+import { pesanError } from "@/lib/pesan-error";
+import { getRingkasanPenagihan } from "@/lib/penagihan";
 
 export default async function InvoicesPage({ searchParams }: { searchParams?: Promise<{ q?: string; period?: string; type?: string }> }) {
   try {
@@ -27,7 +30,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams?: Pr
     const poTerbuka = poList
       .filter((po) => !po.selesai && !po.closedAt && (po.value <= 0 || po.ditagih < po.value - 1))
       .map((po) => ({ id: po.id, poNumber: po.poNumber, clientId: po.clientId }));
-    const invoices = invoiceRows as InvoiceListItem[];
+    // Ringkasan penagihan (janji bayar, termin berikutnya) untuk badge di daftar. Gagal = daftar tetap tampil tanpa badge.
+    const belumLunas = invoiceRows.filter((r) => r.status !== "Paid");
+    const ringkasan = await getRingkasanPenagihan(belumLunas.map((r) => r.id), new Map(belumLunas.map((r) => [r.id, r.amountPaid]))).catch(() => new Map());
+    const invoices = (invoiceRows as InvoiceListItem[]).map((r) => (ringkasan.has(r.id) ? { ...r, penagihan: ringkasan.get(r.id) } : r));
     const totalInvoices = invoices.length;
     const totalValue = invoices.reduce((acc, curr) => acc + curr.total, 0);
     const totalPaid = invoices.reduce((acc, curr) => acc + curr.amountPaid, 0);
@@ -35,14 +41,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams?: Pr
 
     return (
       <PageWrapper>
-        <PageHeader title="Tagihan" description={<>Bikin tagihan ke klien dan pantau mana yang belum dibayar.</>} actions={<InvoiceDialog clients={clients} poTerbuka={poTerbuka} />} />
+        <PageHeader title="Tagihan" description={<>Buat tagihan ke klien dan pantau mana yang belum dibayar.</>} actions={<InvoiceDialog clients={clients} poTerbuka={poTerbuka} />} />
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <BarisKpi kolom={4} className="mb-6">
           <ClickableStatCard href="/invoices" title="Jumlah tagihan" value={totalInvoices} hint="Lihat semua tagihan" icon={<FileCheck className="size-5" />} accentClassName="bg-blue-50 text-blue-600" />
-          <ClickableStatCard href="/invoices?period=year" title="Nilai tagihan terbit" value={formatCurrency(totalValue)} hint="Semua tagihan (klik: tahun ini)" icon={<Landmark className="size-5" />} accentClassName="bg-purple-50 text-purple-600" />
+          <ClickableStatCard href="/invoices?period=year" title="Nilai tagihan terbit" value={formatCurrency(totalValue)} hint="Semua tagihan (klik: tahun ini)" icon={<Landmark className="size-5" />} accentClassName="bg-sky-50 text-sky-600" />
           <ClickableStatCard href="/invoices?type=Paid" title="Sudah dibayar" value={formatCurrency(totalPaid)} hint="Lihat tagihan lunas" icon={<Banknote className="size-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
           <ClickableStatCard href="/finance" title="Belum dibayar" value={formatCurrency(unpaidValue)} hint="Lihat daftar piutang" icon={<AlertCircle className="size-5" />} accentClassName="bg-rose-50 text-rose-600" />
-        </div>
+        </BarisKpi>
 
         <div className="surface p-4 md:p-5">
           {invoices.length === 0 ? (
@@ -61,7 +67,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams?: Pr
       <PageWrapper>
         <ErrorState
           title="Gagal memuat tagihan"
-          description={error instanceof Error ? error.message : "Ada error saat membaca data tagihan."}
+          description={pesanError(error, "Ada error saat membaca data tagihan.")}
         />
       </PageWrapper>
     );

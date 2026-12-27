@@ -1,6 +1,7 @@
 "use client";
 
-import { RotateCcw, Search, X } from "lucide-react";
+import { useState } from "react";
+import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -61,6 +62,13 @@ export function TableFilterBar({
     (!!onPeriodChange && (periodValue ?? "all") !== "all") ||
     (!!onTypeChange && (typeValue ?? "all") !== "all") ||
     (!!onClientChange && (clientValue ?? "all") !== "all");
+  const jumlahFilter =
+    (onPeriodChange && (periodValue ?? "all") !== "all" ? 1 : 0) +
+    (onTypeChange && (typeValue ?? "all") !== "all" ? 1 : 0) +
+    (onClientChange && (clientValue ?? "all") !== "all" ? 1 : 0);
+  const punyaFilter = !!onPeriodChange || (!!onTypeChange && typeOptions.length > 0) || (!!onClientChange && clientOptions.length > 1);
+  // HP: filter dilipat di balik tombol "Filter" biar data langsung kelihatan di layar pertama.
+  const [bukaFilter, setBukaFilter] = useState(false);
   const reset = () => {
     onChange("");
     onPeriodChange?.("all");
@@ -71,7 +79,8 @@ export function TableFilterBar({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-        <div className="relative w-full xl:max-w-sm">
+        <div className="flex w-full items-center gap-2 xl:max-w-sm">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             value={value}
@@ -91,9 +100,21 @@ export function TableFilterBar({
             </button>
           ) : null}
         </div>
+          {punyaFilter ? (
+            <button
+              type="button"
+              onClick={() => setBukaFilter((b) => !b)}
+              aria-expanded={bukaFilter}
+              className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium sm:hidden ${bukaFilter || jumlahFilter > 0 ? "border-primary/40 bg-primary/[0.06] text-primary" : "bg-card text-foreground"}`}
+            >
+              <SlidersHorizontal className="size-4" /> Filter
+              {jumlahFilter > 0 ? <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground">{jumlahFilter}</span> : null}
+            </button>
+          ) : null}
+        </div>
 
-        {/* HP: bertumpuk. Tablet: filter sejajar rata lebar. Laptop lebar: satu baris dengan kolom cari. */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] xl:flex xl:flex-wrap xl:items-center xl:justify-end">
+        {/* HP: bertumpuk, dibuka lewat tombol Filter. Tablet: filter sejajar rata lebar. Laptop lebar: satu baris dengan kolom cari. */}
+        <div className={`${bukaFilter ? "grid" : "hidden"} grid-cols-1 gap-2 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] xl:flex xl:flex-wrap xl:items-center xl:justify-end`}>
           {adaFilter ? (
             <button
               type="button"

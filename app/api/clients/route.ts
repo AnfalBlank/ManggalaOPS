@@ -13,7 +13,7 @@ export async function GET() {
     const data = await getClients();
     return NextResponse.json(data);
   } catch (error) {
-    return toErrorResponse(error, "Gagal ngambil data klien");
+    return toErrorResponse(error, "Gagal mengambil data klien");
   }
 }
 
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     ensure(name.length > 0, "Nama klien wajib diisi");
     const semua = await db.select({ id: clients.id, name: clients.name }).from(clients);
     const kembar = semua.find((c) => c.name.trim().replace(/\s+/g, " ").toLowerCase() === name.replace(/\s+/g, " ").toLowerCase());
-    ensure(!kembar, `Klien "${name}" udah ada di daftar klien. Pakai data yang udah ada.`);
+    ensure(!kembar, `Klien "${name}" sudah ada di daftar klien. Pakai data yang sudah ada.`);
 
     const inserted = await db.insert(clients).values({
       name,

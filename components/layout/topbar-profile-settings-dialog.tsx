@@ -19,13 +19,13 @@ export function TopbarProfileSettingsDialog({ open, onOpenChange, user }: { open
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Profil saya</DialogTitle>
-          <DialogDescription>Ubah nama, foto, email, dan password kamu.</DialogDescription>
+          <DialogDescription>Ubah nama, foto, email, dan password Anda.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-2"><Label>Nama</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="grid gap-2"><Label>Email</Label><Input value={email} onChange={(e) => setEmail(e.target.value)} /></div>
           <div className="grid gap-2"><Label>Link foto profil</Label><Input value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="https://... atau data:image/..." /></div>
-          <div className="grid gap-2"><Label>Password baru</Label><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Kosongin kalau gak diganti" /></div>
+          <div className="grid gap-2"><Label>Password baru</Label><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Kosongin kalau tidak diganti" /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
@@ -38,7 +38,7 @@ export function TopbarProfileSettingsDialog({ open, onOpenChange, user }: { open
             });
             const payload = await response.json().catch(() => ({}));
             if (!response.ok) {
-              toast.error(payload.error ?? 'Gagal nyimpen profil');
+              toast.error(payload.error ?? 'Gagal menyimpan profil');
               return;
             }
             toast.success('Profil disimpan');

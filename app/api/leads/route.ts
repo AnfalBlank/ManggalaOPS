@@ -14,7 +14,7 @@ export async function GET() {
     const data = await getLeads();
     return NextResponse.json(data);
   } catch (error) {
-    return toErrorResponse(error, "Gagal ngambil calon klien");
+    return toErrorResponse(error, "Gagal mengambil calon klien");
   }
 }
 

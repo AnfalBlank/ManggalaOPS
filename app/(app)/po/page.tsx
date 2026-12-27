@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/ui/state";
 import { getProjects, getQuotations } from "@/lib/data";
 import { formatCurrency } from "@/lib/format";
 import { getClientPoList } from "@/lib/po";
+import { pesanError } from "@/lib/pesan-error";
 
 const tgl = (iso: string | null) => (iso ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)) : "-");
 
@@ -35,7 +36,7 @@ export default async function DaftarPo({ searchParams }: { searchParams: Promise
       <PageWrapper>
         <PageHeader
           title="PO klien"
-          description="PO atau kontrak dari klien, dan sampai mana tiap PO udah jalan."
+          description="PO atau kontrak dari klien, dan sampai mana tiap PO sudah jalan."
           actions={<CatatPoDialog penawaran={bisaDicatat} proyek={proyek.map((p) => ({ id: p.id, name: p.name, clientId: p.clientId }))} />}
         />
 
@@ -54,7 +55,7 @@ export default async function DaftarPo({ searchParams }: { searchParams: Promise
         {tampil.length === 0 ? (
           <Card>
             <CardContent className="p-6 text-center text-muted-foreground">
-              {list.length === 0 ? "Belum ada PO klien. Klik \"Catat PO klien\" begitu klien ngirim PO atau kontrak." : listKlien.length === 0 ? "Klien ini belum punya PO." : "Semua PO udah selesai."}
+              {list.length === 0 ? "Belum ada PO klien. Klik \"Catat PO klien\" begitu klien mengirim PO atau kontrak." : listKlien.length === 0 ? "Klien ini belum punya PO." : "Semua PO sudah selesai."}
             </CardContent>
           </Card>
         ) : (
@@ -95,7 +96,7 @@ export default async function DaftarPo({ searchParams }: { searchParams: Promise
   } catch (error) {
     return (
       <PageWrapper>
-        <ErrorState title="Gagal memuat PO" description={error instanceof Error ? error.message : "Terjadi error."} />
+        <ErrorState title="Gagal memuat PO" description={pesanError(error, "Terjadi error.")} />
       </PageWrapper>
     );
   }

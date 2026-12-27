@@ -24,7 +24,7 @@ export async function GET() {
     const data = await db.select(userSelect).from(users).orderBy(desc(users.id));
     return NextResponse.json(data);
   } catch (error) {
-    return toErrorResponse(error, "Gagal ngambil data pengguna");
+    return toErrorResponse(error, "Gagal mengambil data pengguna");
   }
 }
 

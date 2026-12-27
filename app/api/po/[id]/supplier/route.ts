@@ -42,7 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const subtotal = items.reduce((s, i) => s + i.amount, 0);
     const { tax, total } = computeOutputTax(subtotal, normalizeTaxPercent(body.taxPercent, 11));
     const tanggal = body.date ? new Date(body.date) : new Date();
-    ensure(!Number.isNaN(tanggal.getTime()), "Tanggal PO supplier gak valid");
+    ensure(!Number.isNaN(tanggal.getTime()), "Tanggal PO supplier tidak valid");
     const supId = await db.transaction(async (tx) => {
       const nomor = await ambilNomor(tx, "PO", tanggal);
       const supplierId = await pastikanSupplier(tx, { name: supplierName, contactPerson: supplierContact, phone: supplierPhone, address: supplierAddress });

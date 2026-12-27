@@ -30,15 +30,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const clientId = ensurePositiveInt(body.clientId, "clientId");
     if (lama.clientPoId) {
       const po = await db.query.clientPos.findFirst({ where: eq(clientPos.id, lama.clientPoId) });
-      ensure(!po || po.clientId === clientId, "Tagihan ini nyambung ke PO klien, kliennya gak bisa diganti");
+      ensure(!po || po.clientId === clientId, "Tagihan ini terhubung ke PO klien, kliennya tidak bisa diganti");
     }
 
     // Tanggal terbit boleh diubah. Nomor tagihan tetap (sudah dikunci pas dibuat); jurnal ikut tanggal baru.
     const tanggal = body.date ? new Date(body.date) : lama.date;
-    ensure(!Number.isNaN(tanggal.getTime()), "Tanggal tagihan gak valid");
+    ensure(!Number.isNaN(tanggal.getTime()), "Tanggal tagihan tidak valid");
     const dueDate = body.dueDate ? new Date(body.dueDate) : null;
-    ensure(!dueDate || !Number.isNaN(dueDate.getTime()), "Tanggal jatuh tempo gak valid");
-    ensure(!dueDate || dueDate.getTime() >= tanggal.getTime(), "Jatuh tempo gak boleh sebelum tanggal terbit");
+    ensure(!dueDate || !Number.isNaN(dueDate.getTime()), "Tanggal jatuh tempo tidak valid");
+    ensure(!dueDate || dueDate.getTime() >= tanggal.getTime(), "Jatuh tempo tidak boleh sebelum tanggal terbit");
 
     await db.transaction(async (tx) => {
       await tx

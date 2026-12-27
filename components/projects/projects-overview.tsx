@@ -15,6 +15,8 @@ import { formatCurrency } from "@/lib/format";
 import { labelStatus, namaProyek } from "@/lib/label-status";
 import type { ProjectListItem } from "@/lib/types";
 import { isWithinPeriod, type FilterPeriod } from "@/lib/view-filters";
+import { BarisKpi } from "@/components/cards/baris-kpi";
+import { MenuAksi } from "@/components/ui/menu-aksi";
 
 const projectStatusOptions = [
   { label: "Semua status", value: "all" },
@@ -72,12 +74,12 @@ export function ProjectsOverview({
 
   return (
     <>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <BarisKpi kolom={4} className="mb-6">
         <ClickableStatCard href="/projects" title="Semua proyek" value={totalProjects} hint="Lihat semua proyek" icon={<Briefcase className="size-5" />} accentClassName="bg-blue-50 text-blue-600" />
-        <ClickableStatCard href="/projects?type=In%20Progress" title="Berjalan" value={inProgressProjects} hint="Proyek yang lagi jalan" icon={<Activity className="size-5" />} accentClassName="bg-amber-50 text-amber-600" />
-        <ClickableStatCard href="/projects?type=Completed" title="Selesai" value={completedProjects} hint="Proyek yang udah selesai" icon={<CheckCircle className="size-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
-        <ClickableStatCard href="/projects?period=year" title="Nilai kontrak" value={formatCurrency(totalValue)} hint="Total nilai semua proyek" icon={<Wallet className="size-5" />} accentClassName="bg-purple-50 text-purple-600" />
-      </div>
+        <ClickableStatCard href="/projects?type=In%20Progress" title="Berjalan" value={inProgressProjects} hint="Proyek yang sedang berjalan" icon={<Activity className="size-5" />} accentClassName="bg-amber-50 text-amber-600" />
+        <ClickableStatCard href="/projects?type=Completed" title="Selesai" value={completedProjects} hint="Proyek yang sudah selesai" icon={<CheckCircle className="size-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
+        <ClickableStatCard href="/projects?period=year" title="Nilai kontrak" value={formatCurrency(totalValue)} hint="Total nilai semua proyek" icon={<Wallet className="size-5" />} accentClassName="bg-sky-50 text-sky-600" />
+      </BarisKpi>
 
       <div className="surface p-4 md:p-5">
         <div className="flex flex-col sm:flex-row gap-2 mb-4">
@@ -110,13 +112,13 @@ export function ProjectsOverview({
           <Table className="min-w-[900px] xl:min-w-0">
             <TableHeader className="bg-muted/50 sticky top-0 z-10 backdrop-blur-sm">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[120px] rounded-tl-xl text-xs uppercase tracking-wider">Kode</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">Nama proyek</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">Klien</TableHead>
-                <TableHead className="text-xs uppercase tracking-wider">Jadwal</TableHead>
-                <TableHead className="w-[150px] text-xs uppercase tracking-wider">Progres</TableHead>
-                <TableHead className="text-right text-xs uppercase tracking-wider">Nilai kontrak</TableHead>
-                <TableHead className="text-center text-xs uppercase tracking-wider">Status</TableHead>
+                <TableHead className="w-[120px] rounded-tl-xl">Kode</TableHead>
+                <TableHead>Nama proyek</TableHead>
+                <TableHead>Klien</TableHead>
+                <TableHead>Jadwal</TableHead>
+                <TableHead className="w-[150px]">Progres</TableHead>
+                <TableHead className="text-right">Nilai kontrak</TableHead>
+                <TableHead className="text-center">Status</TableHead>
                 <TableHead className="text-right rounded-tr-xl">Aksi</TableHead>
               </TableRow>
             </TableHeader>
@@ -151,7 +153,7 @@ export function ProjectsOverview({
                     />
                   </TableCell>
                   <TableCell className="text-right py-4">
-                    <ProjectRowActions project={project} clients={clients} />
+                    <MenuAksi><ProjectRowActions project={project} clients={clients} /></MenuAksi>
                   </TableCell>
                 </TableRow>
               ))}

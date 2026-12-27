@@ -75,7 +75,7 @@ export async function ensureInvoiceCanBeUpdated(invoiceId: number, nextTotal: nu
   const { totalPaid } = await getInvoiceWithPayments(invoiceId);
 
   if (nextTotal < totalPaid) {
-    throw new Error("Total tagihan gak boleh lebih kecil dari pembayaran yang udah masuk");
+    throw new Error("Total tagihan tidak boleh lebih kecil dari pembayaran yang sudah masuk");
   }
 }
 
@@ -85,7 +85,7 @@ export async function ensureInvoiceCanBeDeleted(invoiceId: number) {
   });
 
   if (payment) {
-    throw new Error("Tagihan gak bisa dihapus karena udah ada pembayarannya");
+    throw new Error("Tagihan tidak bisa dihapus karena sudah ada pembayarannya");
   }
 }
 
@@ -95,6 +95,6 @@ export async function ensureLeadCanBeDeleted(leadId: number) {
   });
 
   if (project) {
-    throw new Error("Calon klien gak bisa dihapus karena udah dipakai di proyek");
+    throw new Error("Calon klien tidak bisa dihapus karena sudah dipakai di proyek");
   }
 }

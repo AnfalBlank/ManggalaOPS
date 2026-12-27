@@ -23,11 +23,11 @@ export function toErrorResponse(error: unknown, fallback = "Ada masalah di serve
 
 // Error database/teknis jangan bocor mentah (bahasa Inggris & detail SQL) ke layar.
 function pesanError(raw: string, fallback: string) {
-  if (/FOREIGN KEY/i.test(raw)) return "Data ini masih dipakai di data lain, jadi gak bisa dihapus/diubah.";
-  if (/UNIQUE constraint/i.test(raw)) return "Data yang sama udah ada.";
+  if (/FOREIGN KEY/i.test(raw)) return "Data ini masih dipakai di data lain, jadi tidak bisa dihapus/diubah.";
+  if (/UNIQUE constraint/i.test(raw)) return "Data yang sama sudah ada.";
   if (!raw || /SQLITE|libsql|Failed query|constraint|fetch failed|ECONN|TypeError|undefined|null/i.test(raw)) {
     console.error("[api]", raw);
-    return /\b(gagal|tidak|belum|gak)\b/i.test(fallback) ? fallback : "Ada masalah di server. Coba lagi, kalau masih gagal kabari admin.";
+    return /\b(gagal|tidak|belum|tidak)\b/i.test(fallback) ? fallback : "Ada masalah di server. Coba lagi, kalau masih gagal kabari admin.";
   }
   return raw;
 }

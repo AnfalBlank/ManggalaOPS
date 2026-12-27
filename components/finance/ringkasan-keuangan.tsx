@@ -24,7 +24,7 @@ export function RingkasanKeuangan({ data }: { data: Data }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-foreground">Ringkasan {data.judulPeriode}</h2>
-          <p className="text-sm text-muted-foreground">Uang yang beneran masuk dan keluar di periode ini.</p>
+          <p className="text-sm text-muted-foreground">Uang yang benar-benar masuk dan keluar di periode ini.</p>
         </div>
         <nav className="flex flex-wrap gap-2" aria-label="Pilih periode">
           {PILIHAN_PERIODE.map((item) => (

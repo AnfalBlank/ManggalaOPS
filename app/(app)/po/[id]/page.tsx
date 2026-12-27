@@ -130,10 +130,10 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
 
       <Bagian
         judul="Barang di PO"
-        keterangan={`${po.qtyDikirim} dari ${po.qtyTotal} terkirim · ${items.filter((i) => i.dibeli >= i.qty).length} dari ${items.length} barang udah dibeli`}
+        keterangan={`${po.qtyDikirim} dari ${po.qtyTotal} terkirim · ${items.filter((i) => i.dibeli >= i.qty).length} dari ${items.length} barang sudah dibeli`}
       >
         {items.length === 0 ? (
-          <Kosong teks="Penawaran ini gak punya daftar barang." />
+          <Kosong teks="Penawaran ini tidak punya daftar barang." />
         ) : (
           <ul className="divide-y divide-border/50">
             {items.map((i) => {
@@ -149,7 +149,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
                   </div>
                   <div className="text-right shrink-0 text-sm">
                     <p className={sisa === 0 ? "font-medium text-emerald-700" : "font-medium text-slate-900"}>{sisa === 0 ? "Terkirim semua" : `Sisa kirim ${sisa}`}</p>
-                    <p className={belumBeli === 0 ? "text-xs text-emerald-700" : "text-xs text-amber-700"}>{belumBeli === 0 ? "Udah dibeli semua" : `Belum dibeli ${belumBeli}`}</p>
+                    <p className={belumBeli === 0 ? "text-xs text-emerald-700" : "text-xs text-amber-700"}>{belumBeli === 0 ? "Sudah dibeli semua" : `Belum dibeli ${belumBeli}`}</p>
                   </div>
                 </li>
               );
@@ -164,7 +164,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
         aksi={bisaUang && terbuka && items.length > 0 ? <PoSupplierDialog poId={po.id} items={items} suppliers={daftarSupplier} /> : null}
       >
         {poSupplier.length === 0 ? (
-          <Kosong teks="Belum ada PO ke supplier. Kalau barangnya dibeli langsung di toko (tanpa PO), catat lewat &quot;Catat belanja&quot; aja. Jasa / stok sendiri: lewati." />
+          <Kosong teks="Belum ada PO ke supplier. Kalau barangnya dibeli langsung di toko (tanpa PO), catat lewat &quot;Catat belanja&quot; saja. Jasa / stok sendiri: lewati." />
         ) : (
           <ul className="divide-y divide-border/50">
             {poSupplier.map((s) => (
@@ -332,7 +332,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
             {laba.pakaiTagihan
               ? `Dihitung tanpa PPN: tagihan terbit ${formatCurrency(laba.pendapatan)} − belanja ${formatCurrency(laba.belanja)}.`
               : `Belum ada tagihan, jadi pakai perkiraan nilai PO tanpa PPN ${formatCurrency(laba.dasar)} − belanja ${formatCurrency(laba.belanja)}.`}{" "}
-            Uang masuk gak ditambahin lagi, karena itu pelunasan tagihan yang sama.
+            Uang masuk tidak ditambahkan lagi, karena itu pelunasan tagihan yang sama.
           </p>
           {belanja.length === 0 ? (
             <Kosong teks="Belum ada belanja buat PO ini." />

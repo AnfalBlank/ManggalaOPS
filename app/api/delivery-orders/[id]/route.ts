@@ -35,9 +35,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       const sama =
         barisLama.length === items.length &&
         barisLama.every((b, i) => b.description.trim() === trimString(items[i].description, 1000) && b.qty === Math.max(1, Number(items[i].qty ?? 0) || 1));
-      ensure(sama, "Barang & jumlah di surat jalan dari PO gak bisa diubah di sini. Ubah status jadi Batal, lalu bikin surat jalan baru dari halaman PO.");
+      ensure(sama, "Barang & jumlah di surat jalan dari PO tidak bisa diubah di sini. Ubah status jadi Batal, lalu buat surat jalan baru dari halaman PO.");
       const po = await db.query.clientPos.findFirst({ where: eq(clientPos.id, sj.clientPoId!) });
-      ensure(!po || po.clientId === ensurePositiveInt(body.clientId, "clientId"), "Surat jalan ini nyambung ke PO klien, kliennya gak bisa diganti");
+      ensure(!po || po.clientId === ensurePositiveInt(body.clientId, "clientId"), "Surat jalan ini terhubung ke PO klien, kliennya tidak bisa diganti");
     }
 
     await db.transaction(async (tx) => {

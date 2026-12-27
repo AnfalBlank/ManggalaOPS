@@ -36,7 +36,7 @@ export function ClickableStatCard({
         <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg [&>svg]:size-4", accentClassName)}>{icon}</span>
       </div>
       <div className={cn("text-[15px] leading-tight font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-2xl", featured ? "text-primary" : "text-foreground")}>{value}</div>
-      {hint ? <p className="mt-auto text-xs text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-auto hidden text-xs text-muted-foreground sm:block">{hint}</p> : null}
     </Link>
   );
 }

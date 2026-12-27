@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     await createNotification({
       title: `Pengingat ${channel === "whatsapp" ? "WhatsApp" : channel} terkirim`,
-      message: `${user.name} ngirim pengingat ke klien untuk tagihan ${await cariNomor("INV", invoiceId)}.`,
+      message: `${user.name} mengirim pengingat ke klien untuk tagihan ${await cariNomor("INV", invoiceId)}.`,
       type: "info",
       targetRole: "finance",
     });
