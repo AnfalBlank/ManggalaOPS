@@ -51,6 +51,8 @@ function dataPdf(sup: PoSupplier, kop: KopTtd): PoSupplierPdf {
     expectedDate: sup.expectedDate ? new Date(sup.expectedDate) : null,
     signatoryName: kop.defaultSignatoryName,
     signatoryTitle: kop.defaultSignatoryTitle,
+    signatureImageUrl: kop.signatureImageUrl,
+    stampImageUrl: kop.stampImageUrl,
   };
 }
 
@@ -86,7 +88,7 @@ function KirimKeSupplier({ sup, kop }: { sup: PoSupplier; kop: KopTtd }) {
   const teks = pesanPo(sup, kop);
 
   const bagikan = async () => {
-    const file = berkasPoSupplierPdf(dataPdf(sup, kop), kop);
+    const file = await berkasPoSupplierPdf(dataPdf(sup, kop), kop);
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: `PO ${sup.code}`, text: teks });
@@ -94,7 +96,7 @@ function KirimKeSupplier({ sup, kop }: { sup: PoSupplier; kop: KopTtd }) {
         /* dibatalkan pengguna */
       }
     } else {
-      buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh" });
+      void buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh" });
       toast.info("Perangkat ini tidak bisa membagikan file langsung. PDF sudah diunduh, lampirkan manual.");
     }
   };
@@ -108,7 +110,7 @@ function KirimKeSupplier({ sup, kop }: { sup: PoSupplier; kop: KopTtd }) {
         type="button"
         onClick={() => {
           // wa.me tidak bisa melampirkan file: PDF diunduh dulu, lalu dilampirkan di chat.
-          buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh" });
+          void buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh" });
           window.open(`https://wa.me/${wa ?? ""}?text=${encodeURIComponent(teks)}`, "_blank", "noopener");
         }}
       >
@@ -117,7 +119,7 @@ function KirimKeSupplier({ sup, kop }: { sup: PoSupplier; kop: KopTtd }) {
       <button
         type="button"
         onClick={() => {
-          buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh" });
+          void buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh" });
           window.location.href = `mailto:${sup.supplierEmail ?? ""}?subject=${encodeURIComponent(`Purchase Order ${sup.code} - ${kop.companyName ?? ""}`)}&body=${encodeURIComponent(teks)}`;
         }}
       >
@@ -340,11 +342,11 @@ export function BarisPoSupplier({
             tombol={<Button variant="outline" size="sm" className="gap-1.5"><HandCoins className="size-4" /> Bayar</Button>}
           />
         ) : null}
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => buatPoSupplierPdf(dataPdf(sup, kop), kop, { draf })}>
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void buatPoSupplierPdf(dataPdf(sup, kop), kop, { draf })}>
           <Eye className="size-4" /> PDF
         </Button>
         <MenuAksi>
-          <button type="button" onClick={() => buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh", draf })}>
+          <button type="button" onClick={() => void buatPoSupplierPdf(dataPdf(sup, kop), kop, { mode: "unduh", draf })}>
             <Download className="size-4" /> Unduh PDF{draf ? " (draf)" : ""}
           </button>
           {terbit ? <KirimKeSupplier sup={sup} kop={kop} /> : null}

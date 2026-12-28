@@ -47,6 +47,8 @@ export default async function HalamanPoSupplier({ searchParams }: { searchParams
       companyAddress: settings.companyAddress,
       defaultSignatoryName: settings.defaultSignatoryName,
       defaultSignatoryTitle: settings.defaultSignatoryTitle,
+      signatureImageUrl: settings.signatureImageUrl,
+      stampImageUrl: settings.stampImageUrl,
     };
 
     const aktif = list.filter((s) => s.status !== "Batal" && s.status !== "Draft");

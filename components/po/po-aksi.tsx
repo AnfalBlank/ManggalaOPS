@@ -7,7 +7,7 @@ import { toast, konfirmasi } from "@/components/ui/notifikasi";
 import { Button } from "@/components/ui/button";
 import type { Kop } from "@/lib/dokumen-pdf";
 
-export type KopTtd = Kop & { defaultSignatoryName?: string | null; defaultSignatoryTitle?: string | null };
+export type KopTtd = Kop & { defaultSignatoryName?: string | null; defaultSignatoryTitle?: string | null; signatureImageUrl?: string | null; stampImageUrl?: string | null };
 
 async function kirim(url: string, method: string, body?: unknown) {
   const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });

@@ -71,6 +71,8 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
     companyAddress: settings.companyAddress,
     defaultSignatoryName: settings.defaultSignatoryName,
     defaultSignatoryTitle: settings.defaultSignatoryTitle,
+    signatureImageUrl: settings.signatureImageUrl,
+    stampImageUrl: settings.stampImageUrl,
   };
   const sisaTagih = Math.max((po.value || 0) - po.ditagih, 0);
   const terbuka = !po.closedAt;
