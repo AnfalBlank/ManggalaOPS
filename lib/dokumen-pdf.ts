@@ -168,9 +168,26 @@ export type PoSupplierPdf = {
   items: { description: string; qty: number; unit: string; unitPrice: number; amount: number }[];
 };
 
-export function buatPoSupplierPdf(data: PoSupplierPdf, kop: Kop) {
+/** mode "lihat" = buka di panel/tab, "unduh" = simpan file, "berkas" = kembalikan File (untuk dibagikan). */
+export function buatPoSupplierPdf(data: PoSupplierPdf, kop: Kop, opsi: { mode?: "lihat" | "unduh"; draf?: boolean } = {}) {
+  return susunPoSupplierPdf(data, kop, opsi.draf, opsi.mode ?? "lihat");
+}
+
+export function berkasPoSupplierPdf(data: PoSupplierPdf, kop: Kop, draf?: boolean): File {
+  return susunPoSupplierPdf(data, kop, draf, "berkas") as File;
+}
+
+function susunPoSupplierPdf(data: PoSupplierPdf, kop: Kop, draf: boolean | undefined, mode: "lihat" | "unduh" | "berkas"): File | void {
   const doc = new jsPDF("p", "mm", "a4");
   const nomor = data.code?.includes("/") ? data.code : nomorSurat(data.id, "PO", data.date);
+  if (draf) {
+    // Tanda air: PO belum terbit, jangan dikirim ke supplier sebagai PO resmi.
+    doc.setTextColor(235, 238, 242);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(96);
+    doc.text("DRAF", 105, 175, { align: "center", angle: 35 });
+    doc.setFont("helvetica", "normal");
+  }
   kepala(doc, kop, "PURCHASE ORDER");
   let y = blokKiriKanan(
     doc,
@@ -215,5 +232,8 @@ export function buatPoSupplierPdf(data: PoSupplierPdf, kop: Kop) {
     { judul: "Hormat kami,", nama: data.signatoryName || null, jabatan: data.signatoryTitle || null },
   ]);
   kaki(doc, kop);
-  tampilkanPdf(doc, `${nomor.replace(/\//g, "-")}.pdf`);
+  const namaFile = `${nomor.replace(/\//g, "-")}${draf ? "-DRAF" : ""}.pdf`;
+  if (mode === "berkas") return new File([doc.output("blob")], namaFile, { type: "application/pdf" });
+  if (mode === "unduh") return void doc.save(namaFile);
+  tampilkanPdf(doc, namaFile);
 }

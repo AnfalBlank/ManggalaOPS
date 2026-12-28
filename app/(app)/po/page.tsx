@@ -64,16 +64,16 @@ export default async function DaftarPo({ searchParams }: { searchParams: Promise
               <Link key={p.id} href={`/po/${p.id}`} className="block">
                 <Card className="transition-[box-shadow,border-color] hover:shadow-[0_4px_16px_-4px_rgb(29_78_216/0.18)] hover:ring-primary/40">
                   <CardContent className="p-4 grid gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-foreground truncate">{p.clientName}</p>
-                        <p className="text-sm text-muted-foreground">
+                    <div className="grid gap-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 flex-1 truncate font-semibold text-foreground">{p.clientName}</p>
+                        <p className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{formatCurrency(p.value)}</p>
+                      </div>
+                      <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                        <p className="min-w-0 text-sm text-muted-foreground">
                           PO {p.poNumber} · {tgl(p.poDate)} · dari {p.quotationCode} · {p.jenis === "barang" ? "Pengadaan barang" : "Proyek / jasa"}
                         </p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-semibold whitespace-nowrap">{formatCurrency(p.value)}</p>
-                        <div className="mt-1">
+                        <div className="shrink-0">
                           <LabelPosisi posisi={p.posisi} selesai={p.selesai} />
                         </div>
                       </div>

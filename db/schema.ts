@@ -395,7 +395,8 @@ export const clientPoItems = sqliteTable('client_po_items', {
 export const supplierPos = sqliteTable('supplier_pos', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   nomor: text('nomor').unique(), // nomor surat tersimpan (0025), dikunci pas dibuat
-  clientPoId: integer('client_po_id').references(() => clientPos.id).notNull(),
+  // Boleh kosong (0028): PO untuk stok / keperluan kantor tanpa PO klien.
+  clientPoId: integer('client_po_id').references(() => clientPos.id),
   supplierId: integer('supplier_id').references((): AnySQLiteColumn => suppliers.id),
   supplierName: text('supplier_name').notNull(),
   supplierContact: text('supplier_contact'),
@@ -477,4 +478,16 @@ export const appKv = sqliteTable('app_kv', {
   key: text('key').primaryKey(),
   value: text('value'),
   updatedAt: integer('updated_at', { mode: 'timestamp' }),
+});
+
+// Penerimaan barang PO supplier, boleh bertahap (0028). Satu baris = satu barang diterima di satu tanggal.
+export const supplierPoReceipts = sqliteTable('supplier_po_receipts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  supplierPoId: integer('supplier_po_id').references(() => supplierPos.id).notNull(),
+  supplierPoItemId: integer('supplier_po_item_id').references(() => supplierPoItems.id).notNull(),
+  qty: integer('qty').notNull(),
+  date: integer('date', { mode: 'timestamp' }).notNull(),
+  note: text('note'),
+  createdBy: integer('created_by').references(() => users.id),
+  createdAt: integer('created_at', { mode: 'timestamp' }),
 });

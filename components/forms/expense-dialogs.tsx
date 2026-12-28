@@ -25,7 +25,7 @@ import { hariIniLokal, keTanggalLokal } from "@/lib/tanggal-lokal";
 type PaymentAccount = { code: string; name: string; balance: number };
 type ProjectOption = { id: number; name: string; clientName?: string };
 export type PoPilihan = { id: number; poNumber: string; clientName: string; projectId: number | null };
-export type PoSupplierPilihan = { id: number; code: string; clientPoId: number; supplierName: string };
+export type PoSupplierPilihan = { id: number; code: string; clientPoId: number | null; supplierName: string };
 export type SupplierNama = { id: number; name: string };
 export type BarangPoBelanja = { id: number; description: string; qty: number; unit: string; dibeli: number };
 type Expense = {
@@ -187,7 +187,8 @@ function FormPengeluaran({
   const poTerpilih = poKlien.find((po) => String(po.id) === isi.clientPoId);
   const proyekDariPo = Boolean(poTerpilih?.projectId);
   const labelProyek = (id: string) => (id === "none" ? "Tanpa proyek" : (projects.find((p) => String(p.id) === id)?.name ?? "Proyek"));
-  const supplierPilihan = poSupplier.filter((s) => String(s.clientPoId) === isi.clientPoId);
+  // Tanpa PO klien: tampilkan PO supplier yang memang tidak terhubung ke PO klien (stok / keperluan kantor).
+  const supplierPilihan = poSupplier.filter((s) => (isi.clientPoId === "none" ? s.clientPoId == null : String(s.clientPoId) === isi.clientPoId));
   const labelSupplier = (id: string) => {
     if (id === "none") return "Tanpa PO supplier";
     const s = poSupplier.find((x) => String(x.id) === id);
@@ -248,7 +249,7 @@ function FormPengeluaran({
           </div>
         </>
       )}
-      {pakaiPo ? (
+      {pakaiPo || supplierPilihan.length > 0 || isi.supplierPoId !== "none" ? (
         <div className="grid gap-2 sm:col-span-2">
           <Label>PO supplier (boleh kosong)</Label>
           <Select value={isi.supplierPoId} onValueChange={(value) => ubah({ supplierPoId: value ?? "none" })}>

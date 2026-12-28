@@ -8,7 +8,7 @@ export function BarisKpi({ children, kolom = 4, className }: { children: ReactNo
   return (
     <div
       className={cn(
-        "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 no-scrollbar",
+        "-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 no-scrollbar",
         "[&>*]:w-[44vw] [&>*]:min-w-[10.5rem] [&>*]:max-w-[15rem] [&>*]:shrink-0 [&>*]:snap-start",
         "md:mx-0 md:grid md:gap-4 md:overflow-visible md:px-0 md:pb-0 md:[&>*]:w-auto md:[&>*]:max-w-none",
         kolom === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3",

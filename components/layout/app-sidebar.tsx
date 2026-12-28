@@ -30,8 +30,7 @@ import {
   Truck,
   UserCog,
   UserPlus,
-  Wallet,
-} from "lucide-react";
+  Wallet, ShoppingCart } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -58,6 +57,7 @@ const kelompokMenu: { label: string | null; items: Menu[] }[] = [
     label: "Operasional",
     items: [
       { title: "PO klien", url: "/po", icon: ClipboardCheck },
+      { title: "PO ke supplier", url: "/po-supplier", icon: ShoppingCart },
       { title: "Surat jalan", url: "/delivery-orders", icon: Truck },
       { title: "Supplier", url: "/suppliers", icon: Store },
       { title: "Proyek", url: "/projects", icon: FolderKanban },

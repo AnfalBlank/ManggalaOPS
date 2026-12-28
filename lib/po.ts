@@ -17,10 +17,11 @@ import {
 } from "@/db/schema";
 import { getDeliveryOrders } from "@/lib/data-delivery";
 import { nomorDokumen } from "@/lib/nomor-dokumen";
+import { getSupplierPoList } from "@/lib/po-supplier";
 
 const iso = (d: Date | null | undefined) => (d ? new Date(d).toISOString() : null);
 
-export const STATUS_PO_SUPPLIER = ["Draft", "Dikirim ke supplier", "Barang diterima", "Batal"] as const;
+export { STATUS_PO_SUPPLIER, getSupplierPoList, type PoSupplier } from "@/lib/po-supplier";
 
 export type Tahap = { kunci: string; label: string; keadaan: "beres" | "jalan" | "belum" | "lewat"; keterangan: string };
 
@@ -187,62 +188,6 @@ export async function getClientPoList(): Promise<PoRingkas[]> {
 }
 
 export type PoItem = { id: number; description: string; qty: number; unit: string; unitPrice: number; unitCost: number; amount: number; dikirim: number; dibeli: number };
-export type PoSupplier = {
-  id: number;
-  code: string;
-  clientPoId: number;
-  poNumber: string;
-  clientName: string;
-  supplierId: number | null;
-  supplierName: string;
-  supplierContact: string | null;
-  supplierPhone: string | null;
-  supplierAddress: string | null;
-  date: string | null;
-  expectedDate: string | null;
-  paymentTerms: string | null;
-  notes: string | null;
-  subtotal: number;
-  tax: number;
-  total: number;
-  status: string;
-  items: { description: string; qty: number; unit: string; unitPrice: number; amount: number }[];
-};
-
-export async function getSupplierPoList(filter?: { clientPoId?: number }): Promise<PoSupplier[]> {
-  const base = db
-    .select({ s: supplierPos, poNumber: clientPos.poNumber, clientName: clients.name })
-    .from(supplierPos)
-    .innerJoin(clientPos, eq(supplierPos.clientPoId, clientPos.id))
-    .innerJoin(clients, eq(clientPos.clientId, clients.id));
-  const rows = await (filter?.clientPoId ? base.where(eq(supplierPos.clientPoId, filter.clientPoId)) : base).orderBy(desc(supplierPos.id));
-  if (rows.length === 0) return [];
-  const items = await db.select().from(supplierPoItems).where(inArray(supplierPoItems.supplierPoId, rows.map((r) => r.s.id)));
-  return rows.map(({ s, poNumber, clientName }) => ({
-    id: s.id,
-    code: nomorDokumen("PO", s.id, s.nomor, s.date),
-    clientPoId: s.clientPoId,
-    poNumber,
-    clientName,
-    supplierId: s.supplierId,
-    supplierName: s.supplierName,
-    supplierContact: s.supplierContact,
-    supplierPhone: s.supplierPhone,
-    supplierAddress: s.supplierAddress,
-    date: iso(s.date),
-    expectedDate: iso(s.expectedDate),
-    paymentTerms: s.paymentTerms,
-    notes: s.notes,
-    subtotal: s.subtotal ?? 0,
-    tax: s.tax ?? 0,
-    total: s.total ?? 0,
-    status: s.status ?? "Draft",
-    items: items
-      .filter((i) => i.supplierPoId === s.id)
-      .map((i) => ({ description: i.description, qty: i.qty, unit: i.unit ?? "Unit", unitPrice: i.unitPrice, amount: i.amount })),
-  }));
-}
-
 // Barang PO klien yang udah dibeli: dari PO supplier (yang gak batal) + dari belanja/nota langsung tanpa PO supplier.
 async function jumlahDibeli(itemIds: number[]) {
   if (itemIds.length === 0) return new Map<number, number>();
@@ -256,7 +201,7 @@ async function jumlahDibeli(itemIds: number[]) {
       .select({ itemId: expensePoItems.clientPoItemId, qty: expensePoItems.qty })
       .from(expensePoItems)
       .innerJoin(expenses, eq(expensePoItems.expenseId, expenses.id))
-      .where(inArray(expensePoItems.clientPoItemId, itemIds)),
+      .where(and(inArray(expensePoItems.clientPoItemId, itemIds), ne(expenses.status, "Rejected"))),
   ]);
   const hasil = new Map<number, number>();
   for (const r of [...lewatSupplier, ...lewatNota]) {

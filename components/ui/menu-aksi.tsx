@@ -75,7 +75,7 @@ export function MenuAksi({ children, label = "Aksi lainnya", className }: { chil
           "fixed z-50 flex min-w-48 flex-col gap-0.5 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg",
           // Semua tombol/link di dalamnya tampil sebagai baris menu.
           "[&>div]:flex [&>div]:flex-col [&>div]:items-stretch [&>div]:gap-0.5",
-          "[&_button]:h-9 [&_button]:w-full [&_button]:justify-start [&_button]:rounded-md [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-2.5 [&_button]:text-sm [&_button]:font-normal [&_button]:shadow-none [&_button:hover]:bg-muted",
+          "[&_button]:inline-flex [&_button]:items-center [&_button]:gap-2 [&_button]:text-left [&_button]:whitespace-nowrap [&_button:disabled]:opacity-50 [&_button]:h-9 [&_button]:w-full [&_button]:justify-start [&_button]:rounded-md [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-2.5 [&_button]:text-sm [&_button]:font-normal [&_button]:shadow-none [&_button:hover]:bg-muted",
           "[&_a]:flex [&_a]:h-9 [&_a]:w-full [&_a]:items-center [&_a]:justify-start [&_a]:gap-2 [&_a]:rounded-md [&_a]:border-0 [&_a]:bg-transparent [&_a]:px-2.5 [&_a]:text-sm [&_a]:text-foreground [&_a:hover]:bg-muted",
           buka ? "visible opacity-100" : "invisible pointer-events-none opacity-0",
         )}

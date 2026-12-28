@@ -105,7 +105,7 @@ export function PanelUtangSupplier({ data, dialog }: { data: UtangSupplier[]; di
                           </span>
                         </div>
                         <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                          <Link href={`/po/${u.clientPoId}`} className="hover:text-foreground hover:underline">{u.nomor}</Link>
+                          <Link href={`/po-supplier?q=${encodeURIComponent(u.nomor)}`} className="hover:text-foreground hover:underline">{u.nomor}</Link>
                           {u.klien ? ` · untuk ${u.klien}` : ""}
                           {u.poKlien ? ` (PO ${u.poKlien})` : ""} · jatuh tempo {tgl(u.jatuhTempo)}
                         </div>
@@ -120,7 +120,7 @@ export function PanelUtangSupplier({ data, dialog }: { data: UtangSupplier[]; di
                         </div>
                         <CreateExpenseDialog
                           {...dialog}
-                          bawaan={{ supplierPoId: u.id, clientPoId: u.clientPoId, amount: Math.max(0, u.sisa - u.menunggu), description: `Bayar ${u.nomor} - ${u.supplier}`, supplierName: u.supplier, category: "Project" }}
+                          bawaan={{ supplierPoId: u.id, clientPoId: u.clientPoId ?? undefined, amount: Math.max(0, u.sisa - u.menunggu), description: `Bayar ${u.nomor} - ${u.supplier}`, supplierName: u.supplier, category: "Project" }}
                           tombol={<Button variant="outline" size="sm" className="shrink-0"><HandCoins className="size-4" /> Bayar</Button>}
                         />
                       </div>

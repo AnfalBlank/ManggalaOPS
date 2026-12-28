@@ -6,17 +6,18 @@ import { supplierPoItems, supplierPos } from "@/db/schema";
 import { ensure, ensurePositiveInt, toErrorResponse } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
-import { STATUS_PO_SUPPLIER } from "@/lib/po";
+import { bacaIsiPoSupplier, gantiStatusPoSupplier, ubahPoSupplier } from "@/lib/po-supplier";
 
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+type Ctx = { params: Promise<{ id: string }> };
+
+// Ganti status (Terbitkan = "Dikirim ke supplier", Batal, Barang diterima semua, kembali ke Draft).
+export async function PATCH(request: NextRequest, { params }: Ctx) {
   try {
     const { user } = await requireRole(["admin", "finance", "sales"]);
-    const { id } = await params;
-    const supId = ensurePositiveInt(id, "id");
+    const supId = ensurePositiveInt((await params).id, "id");
     const body = await request.json();
     const status = String(body.status ?? "");
-    ensure((STATUS_PO_SUPPLIER as readonly string[]).includes(status), "Status tidak dikenal");
-    await db.update(supplierPos).set({ status }).where(eq(supplierPos.id, supId));
+    await gantiStatusPoSupplier(supId, user.id, status);
     await audit({ userId: user.id, action: "supplier_po.status", entity: "supplier_po", entityId: supId, payload: { status } });
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -24,14 +25,27 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+// Ubah isi PO supplier (nomor tetap).
+export async function PUT(request: NextRequest, { params }: Ctx) {
   try {
     const { user } = await requireRole(["admin", "finance", "sales"]);
-    const { id } = await params;
-    const supId = ensurePositiveInt(id, "id");
+    const supId = ensurePositiveInt((await params).id, "id");
+    const isi = await bacaIsiPoSupplier(await request.json());
+    const { total } = await ubahPoSupplier(supId, isi);
+    await audit({ userId: user.id, action: "supplier_po.update", entity: "supplier_po", entityId: supId, payload: { supplierName: isi.supplierName, total } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return toErrorResponse(error, "Gagal mengubah PO supplier");
+  }
+}
+
+export async function DELETE(_: NextRequest, { params }: Ctx) {
+  try {
+    const { user } = await requireRole(["admin", "finance", "sales"]);
+    const supId = ensurePositiveInt((await params).id, "id");
     const sup = await db.query.supplierPos.findFirst({ where: eq(supplierPos.id, supId) });
     ensure(sup, "PO supplier tidak ditemukan");
-    ensure(sup.status === "Draft", "Hanya PO supplier yang masih Draft yang bisa dihapus. Yang sudah dikirim, ganti status jadi Batal.");
+    ensure(sup.status === "Draft", "Hanya PO supplier yang masih Draft yang bisa dihapus. Yang sudah terbit, batalkan saja.");
     await db.transaction(async (tx) => {
       await tx.delete(supplierPoItems).where(eq(supplierPoItems.supplierPoId, supId));
       await tx.delete(supplierPos).where(eq(supplierPos.id, supId));

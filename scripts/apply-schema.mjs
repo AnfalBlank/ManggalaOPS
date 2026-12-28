@@ -129,7 +129,17 @@ let touchedFiles = 0;
 for (const file of pendingFiles) {
   const sql = await fs.readFile(new URL(`../db/migrations/${file}`, import.meta.url), "utf8");
   const statements = splitStatements(sql);
-  const result = await runStatements(file, statements, { quietSkip: true });
+  // Migrasi yang membangun ulang tabel (mis. melepas NOT NULL) ditandai "-- @bangun-ulang". Dijalankan lewat
+  // client.migrate(): satu transaksi dengan foreign key dimatikan sementara, seperti prosedur resmi SQLite.
+  // Gagal di tengah = semua dibatalkan.
+  const result = sql.includes("-- @bangun-ulang")
+    ? await (async () => {
+        await client.migrate(statements);
+        const cek = await client.execute("PRAGMA foreign_key_check");
+        if (cek.rows.length > 0) throw new Error(`${file}: ada ${cek.rows.length} pelanggaran foreign key setelah migrasi`);
+        return { applied: statements.length, skipped: 0 };
+      })()
+    : await runStatements(file, statements, { quietSkip: true });
 
   touchedFiles += 1;
   totalApplied += result.applied;

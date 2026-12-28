@@ -103,7 +103,7 @@ export async function cariSemua(qMentah: string, role: AppRole): Promise<HasilCa
         .orderBy(desc(supplierPos.id))
         .limit(BATAS)
         .then((rows) =>
-          rows.map((r) => ({ jenis: "po-supplier" as const, id: r.id, judul: nomorDokumen("PO", r.id, r.nomor, r.date), keterangan: [r.supplier, r.status].filter(Boolean).join(" · "), nilai: Number(r.total ?? 0), tanggal: tgl(r.date), href: `/po/${r.clientPoId}` })),
+          rows.map((r) => ({ jenis: "po-supplier" as const, id: r.id, judul: nomorDokumen("PO", r.id, r.nomor, r.date), keterangan: [r.supplier, r.status].filter(Boolean).join(" · "), nilai: Number(r.total ?? 0), tanggal: tgl(r.date), href: `/po-supplier?q=${encodeURIComponent(nomorDokumen("PO", r.id, r.nomor, r.date))}` })),
         ),
     );
   }

@@ -4,7 +4,8 @@ import { ArrowLeft, FileText } from "lucide-react";
 
 import { PageWrapper } from "@/components/layout/page-wrapper";
 import { DownloadDeliveryOrderButton } from "@/components/pdf/download-delivery-order-button";
-import { AksiPo, LihatPoSupplier } from "@/components/po/po-aksi";
+import { AksiPo } from "@/components/po/po-aksi";
+import { BarisPoSupplier } from "@/components/po/baris-po-supplier";
 import { PoSupplierDialog, SuratJalanDialog, TagihanDariPoDialog } from "@/components/po/po-dialogs";
 import { CatatBelanjaDialog, LihatNota } from "@/components/forms/expense-dialogs";
 import { DeretTahap, LabelPosisi } from "@/components/po/tahap";
@@ -160,7 +161,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
 
       <Bagian
         judul="PO ke supplier"
-        keterangan="Terbitkan PO ke supplier sebelum beli barang. Supplier baru otomatis masuk daftar supplier."
+        keterangan="Buat draf, terbitkan, kirim PDF ke supplier, catat barang datang, dan pantau pembayarannya."
         aksi={bisaUang && terbuka && items.length > 0 ? <PoSupplierDialog poId={po.id} items={items} suppliers={daftarSupplier} /> : null}
       >
         {poSupplier.length === 0 ? (
@@ -168,19 +169,15 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
         ) : (
           <ul className="divide-y divide-border/50">
             {poSupplier.map((s) => (
-              <li key={s.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="font-medium text-slate-900">{s.supplierName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {s.code} · {tgl(s.date)} · {s.items.length} barang · {formatCurrency(s.total)}
-                    {s.expectedDate ? ` · paling lambat ${tgl(s.expectedDate)}` : ""}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <InlineStatusSelect currentStatus={s.status} options={["Draft", "Dikirim ke supplier", "Barang diterima", "Batal"]} endpoint={`/api/po-supplier/${s.id}`} disabled={!bisaUang} />
-                  <LihatPoSupplier sup={s} kop={kop} />
-                </div>
-              </li>
+              <BarisPoSupplier
+                key={s.id}
+                sup={s}
+                kop={kop}
+                bisaUbah={bisaUang}
+                suppliers={daftarSupplier}
+                tampilPoKlien={false}
+                bayar={lihatLaba ? { paymentAccounts: akunBayar, projects: [], poKlien: [{ id: po.id, poNumber: po.poNumber, clientName: po.clientName, projectId: po.projectId }], poSupplier: poSupplier.map((x) => ({ id: x.id, code: x.code, clientPoId: x.clientPoId, supplierName: x.supplierName })), suppliers: daftarSupplier } : undefined}
+              />
             ))}
           </ul>
         )}

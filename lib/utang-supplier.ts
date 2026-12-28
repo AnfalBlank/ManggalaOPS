@@ -10,7 +10,7 @@ import { nomorDokumen } from "@/lib/nomor-dokumen";
 
 export type UtangSupplier = {
   id: number;
-  clientPoId: number;
+  clientPoId: number | null;
   nomor: string;
   supplier: string;
   poKlien: string | null;

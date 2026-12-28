@@ -438,28 +438,60 @@ function Ringkasan({ rows, pajak }: { rows: BarisHarga[]; pajak: string }) {
   );
 }
 
-type PoSupplierProps = { poId: number; items: ItemPo[]; suppliers?: SupplierPilihan[] };
+export type PoKlienPilihan = { id: number; poNumber: string; clientName: string };
+export type PoSupplierUbah = {
+  id: number;
+  code: string;
+  clientPoId: number | null;
+  supplierName: string;
+  supplierContact: string | null;
+  supplierPhone: string | null;
+  supplierAddress: string | null;
+  date: string | null;
+  expectedDate: string | null;
+  paymentTerms: string | null;
+  notes: string | null;
+  taxPercent: number;
+  items: { description: string; qty: number; unit: string; unitPrice: number; clientPoItemId: number | null }[];
+};
+type PoSupplierProps = {
+  /** Buat dari halaman PO klien: PO klien terkunci, barang awal = barang yang belum dibeli. */
+  poId?: number;
+  items?: ItemPo[];
+  suppliers?: SupplierPilihan[];
+  /** Buat dari halaman PO ke supplier: PO klien boleh dipilih atau dikosongkan. */
+  poKlien?: PoKlienPilihan[];
+  /** Isi untuk mengubah PO supplier yang sudah ada. */
+  ubah?: PoSupplierUbah;
+  tombol?: React.ReactElement;
+};
 
 const samaNama = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
+const keTanggal = (isoStr: string | null) => (isoStr ? new Date(isoStr).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }) : "");
 
-function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupplierProps & { onSelesai: () => void }) {
+function PoSupplierDialogForm({ poId, items = [], suppliers = [], poKlien, ubah, tombol, onSelesai }: PoSupplierProps & { onSelesai: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const { loading, kirim: kirimSekali } = useKirimSekali();
-  const [supplierName, setSupplierName] = useState("");
-  const [supplierContact, setSupplierContact] = useState("");
-  const [supplierPhone, setSupplierPhone] = useState("");
-  const [supplierAddress, setSupplierAddress] = useState("");
-  const [date, setDate] = useState(hariIni());
-  const [expectedDate, setExpectedDate] = useState("");
-  const [paymentTerms, setPaymentTerms] = useState("");
-  const [taxPercent, setTaxPercent] = useState("11");
-  const [notes, setNotes] = useState("");
-  // Bawaan: barang PO klien yang belum dibeli, sejumlah sisanya. Barang yang udah dibeli semua gak ikut.
+  const [supplierName, setSupplierName] = useState(ubah?.supplierName ?? "");
+  const [supplierContact, setSupplierContact] = useState(ubah?.supplierContact ?? "");
+  const [supplierPhone, setSupplierPhone] = useState(ubah?.supplierPhone ?? "");
+  const [supplierAddress, setSupplierAddress] = useState(ubah?.supplierAddress ?? "");
+  const [date, setDate] = useState(ubah ? keTanggal(ubah.date) || hariIni() : hariIni());
+  const [expectedDate, setExpectedDate] = useState(keTanggal(ubah?.expectedDate ?? null));
+  const [paymentTerms, setPaymentTerms] = useState(ubah?.paymentTerms ?? "");
+  const [taxPercent, setTaxPercent] = useState(String(ubah?.taxPercent ?? 11));
+  const [notes, setNotes] = useState(ubah?.notes ?? "");
+  const [clientPoId, setClientPoId] = useState(ubah?.clientPoId ? String(ubah.clientPoId) : "");
+  // Bawaan: barang PO klien yang belum dibeli, sejumlah sisanya. Saat mengubah: barang PO supplier itu.
   const [rows, setRows] = useState<BarisHarga[]>(() =>
-    items
-      .filter((i) => i.qty - (i.dibeli ?? 0) > 0)
-      .map((i) => ({ description: i.description, qty: String(i.qty - (i.dibeli ?? 0)), unit: i.unit, unitPrice: i.unitCost ? String(i.unitCost) : "", clientPoItemId: i.id })),
+    ubah
+      ? ubah.items.map((i) => ({ description: i.description, qty: String(i.qty), unit: i.unit, unitPrice: String(i.unitPrice), clientPoItemId: i.clientPoItemId ?? undefined }))
+      : items.length > 0
+        ? items
+            .filter((i) => i.qty - (i.dibeli ?? 0) > 0)
+            .map((i) => ({ description: i.description, qty: String(i.qty - (i.dibeli ?? 0)), unit: i.unit, unitPrice: i.unitCost ? String(i.unitCost) : "", clientPoItemId: i.id }))
+        : [{ description: "", qty: "1", unit: "Unit", unitPrice: "" }],
   );
   const supplierTerpilih = suppliers.find((s) => samaNama(s.name, supplierName));
   const gantiSupplier = (nama: string) => {
@@ -471,28 +503,51 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
       setSupplierAddress(s.address ?? "");
     }
   };
+  const idDaftar = `daftar-supplier-${ubah?.id ?? poId ?? "baru"}`;
+  const bisaPilihPoKlien = !poId && poKlien !== undefined;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="outline" className="gap-2">
-            <Plus className="size-4" /> Buat PO ke supplier
-          </Button>
+          tombol ?? (
+            <Button variant="outline" className="gap-2">
+              <Plus className="size-4" /> Buat PO ke supplier
+            </Button>
+          )
         }
       />
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>PO ke supplier</DialogTitle>
+          <DialogTitle>{ubah ? `Ubah ${ubah.code}` : "PO ke supplier"}</DialogTitle>
           <DialogDescription>
-            Terbitkan PO ke supplier sebelum beli barang. Barang awal = barang PO klien yang belum dibeli (harga = modal di penawaran). Hapus barang yang tidak dibeli ke supplier ini.
+            {ubah
+              ? "Nomor PO tetap. Kalau PO sudah terbit, kirim ulang PDF terbarunya ke supplier."
+              : poId
+                ? "Barang awal = barang PO klien yang belum dibeli (harga = modal di penawaran). Hapus barang yang tidak dibeli ke supplier ini. PO tersimpan sebagai draf, lalu terbitkan."
+                : "PO tersimpan sebagai draf, lalu terbitkan. PO klien boleh dikosongkan untuk beli stok atau keperluan kantor."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
+            {bisaPilihPoKlien ? (
+              <Isian label="Untuk PO klien" className="sm:col-span-2">
+                <select
+                  className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                  value={clientPoId}
+                  onChange={(e) => setClientPoId(e.target.value)}
+                  disabled={Boolean(ubah && ubah.items.some((i) => i.clientPoItemId))}
+                >
+                  <option value="">Tanpa PO klien (stok / keperluan kantor)</option>
+                  {(poKlien ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>PO {p.poNumber} — {p.clientName}</option>
+                  ))}
+                </select>
+              </Isian>
+            ) : null}
             <Isian label="Nama supplier" wajib>
-              <Input value={supplierName} onChange={(e) => gantiSupplier(e.target.value)} list={`daftar-supplier-${poId}`} placeholder="Ketik atau pilih dari daftar" />
-              <datalist id={`daftar-supplier-${poId}`}>
+              <Input value={supplierName} onChange={(e) => gantiSupplier(e.target.value)} list={idDaftar} placeholder="Ketik atau pilih dari daftar" />
+              <datalist id={idDaftar}>
                 {suppliers.map((s) => (
                   <option key={s.id} value={s.name} />
                 ))}
@@ -504,8 +559,8 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
             <Isian label="Kontak (Up.)">
               <Input value={supplierContact} onChange={(e) => setSupplierContact(e.target.value)} />
             </Isian>
-            <Isian label="Telepon">
-              <Input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} />
+            <Isian label="Telepon / WhatsApp">
+              <Input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} inputMode="tel" />
             </Isian>
             <Isian label="Pembayaran">
               <Input value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="Contoh: Tempo 30 hari" />
@@ -520,7 +575,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
               <Textarea rows={2} value={supplierAddress} onChange={(e) => setSupplierAddress(e.target.value)} />
             </Isian>
           </div>
-          {items.length > 0 && rows.every((r) => !r.clientPoItemId) && items.every((i) => i.qty - (i.dibeli ?? 0) <= 0) ? (
+          {!ubah && items.length > 0 && items.every((i) => i.qty - (i.dibeli ?? 0) <= 0) ? (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Semua barang PO ini sudah dibeli. Tambah barang manual kalau memang perlu beli lagi.</p>
           ) : null}
           <DaftarBarisHarga rows={rows} setRows={setRows} labelHarga="Harga beli satuan" />
@@ -540,10 +595,13 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
             disabled={loading}
             className="w-full sm:w-auto"
             onClick={() => kirimSekali(async () => {
-              if (!(await tanyaSimpan("Buat PO supplier?"))) return;
+              if (!(await tanyaSimpan(ubah ? "Simpan perubahan PO supplier?" : "Buat PO supplier?", ubah ? undefined : "PO tersimpan sebagai draf. Terbitkan setelah dicek."))) return;
               try {
-                await kirim(`/api/po/${poId}/supplier`, "POST", { supplierName, supplierContact, supplierPhone, supplierAddress, date, expectedDate, paymentTerms, notes, taxPercent, items: rows });
-                toast.success("PO supplier dibuat");
+                const isi = { supplierName, supplierContact, supplierPhone, supplierAddress, date, expectedDate, paymentTerms, notes, taxPercent, items: rows, clientPoId: clientPoId ? Number(clientPoId) : null };
+                if (ubah) await kirim(`/api/po-supplier/${ubah.id}`, "PUT", { ...isi, clientPoId: poId ?? (bisaPilihPoKlien ? isi.clientPoId : ubah.clientPoId) });
+                else if (poId) await kirim(`/api/po/${poId}/supplier`, "POST", isi);
+                else await kirim("/api/po-supplier", "POST", isi);
+                toast.success(ubah ? "PO supplier diubah" : "PO supplier dibuat sebagai draf");
                 setOpen(false);
                 onSelesai();
                 router.refresh();
@@ -552,7 +610,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
               }
             })}
           >
-            {loading ? <Loader2 className="size-4 animate-spin" /> : null} Simpan PO supplier
+            {loading ? <Loader2 className="size-4 animate-spin" /> : null} {ubah ? "Simpan perubahan" : "Simpan PO supplier"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -560,7 +618,7 @@ function PoSupplierDialogForm({ poId, items, suppliers = [], onSelesai }: PoSupp
   );
 }
 
-export const PoSupplierDialog = denganFormSegar(PoSupplierDialogForm, (p) => [p.items, p.suppliers?.length ?? 0]);
+export const PoSupplierDialog = denganFormSegar(PoSupplierDialogForm, (p) => [p.items ?? [], p.suppliers?.length ?? 0, p.ubah ?? null]);
 
 type TagihanDariPoProps = {
   po: { id: number; clientId: number; projectId: number | null; quotationId: number; poNumber: string };
