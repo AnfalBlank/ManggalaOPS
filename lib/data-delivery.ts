@@ -44,6 +44,7 @@ export type DeliveryOrderListItem = {
   closingNote: string | null;
   signatoryName: string | null;
   signatoryTitle: string | null;
+  signatoryUserId: number | null;
   status: string;
   items: DeliveryOrderItemRow[];
 };
@@ -77,6 +78,7 @@ export async function getDeliveryOrders(): Promise<DeliveryOrderListItem[]> {
       closingNote: deliveryOrders.closingNote,
       signatoryName: deliveryOrders.signatoryName,
       signatoryTitle: deliveryOrders.signatoryTitle,
+      signatoryUserId: deliveryOrders.signatoryUserId,
       status: deliveryOrders.status,
     })
     .from(deliveryOrders)
@@ -115,6 +117,7 @@ export async function getDeliveryOrders(): Promise<DeliveryOrderListItem[]> {
     closingNote: row.closingNote,
     signatoryName: row.signatoryName,
     signatoryTitle: row.signatoryTitle,
+    signatoryUserId: row.signatoryUserId ?? null,
     status: row.status ?? "Draft",
     items: itemRows
       .filter((item) => item.deliveryOrderId === row.id)

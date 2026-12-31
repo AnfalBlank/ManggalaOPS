@@ -24,6 +24,7 @@ import { getSupplierOptions } from "@/lib/supplier";
 import { labelStatus } from "@/lib/label-status";
 import { canAccessPath } from "@/lib/role-access";
 import type { AppRole } from "@/lib/auth";
+import { urlTtdUser } from "@/lib/ttd-user";
 
 const tgl = (iso: string | null) => (iso ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)) : "-");
 const baris1 = (t: string) => t.split("\n")[0];
@@ -227,6 +228,7 @@ export default async function DetailPo({ params }: { params: Promise<{ id: strin
                       closingNote: d.closingNote,
                       signatoryName: d.signatoryName ?? settings.defaultSignatoryName ?? null,
                       signatoryTitle: d.signatoryTitle ?? settings.defaultSignatoryTitle ?? null,
+                      signatureImageUrl: d.signatoryUserId ? urlTtdUser(d.signatoryUserId) : null,
                       companyName: settings.companyName,
                       companyEmail: settings.companyEmail,
                       companyPhone: settings.companyPhone,

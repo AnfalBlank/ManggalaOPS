@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { quotationItems, quotations } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -38,6 +39,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const salahBerlaku = salahBerlakuSampai(lama.date, berlakuSampai);
     ensure(!salahBerlaku, salahBerlaku ?? "");
 
+    const penanda = await penandaTanganDari(body);
+
     await db.transaction(async (tx) => {
       await tx.update(quotations).set({
         clientId: ensurePositiveInt(body.clientId, "clientId"),
@@ -52,8 +55,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         introduction: nullableTrim(body.introduction, 2000),
         terms: nullableTrim(body.terms, 5000),
         closingNote: nullableTrim(body.closingNote, 2000),
-        signatoryName: nullableTrim(body.signatoryName, 200),
-        signatoryTitle: nullableTrim(body.signatoryTitle, 200),
+        ...penanda,
         subtotal,
         tax,
         total,

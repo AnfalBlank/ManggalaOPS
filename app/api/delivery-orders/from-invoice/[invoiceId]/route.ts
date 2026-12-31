@@ -66,6 +66,7 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ invoi
         closingNote: "Demikian surat jalan ini kami sampaikan. Atas kerjasamanya kami ucapkan terima kasih.",
         signatoryName: invoice.signatoryName ?? settings.defaultSignatoryName ?? null,
         signatoryTitle: invoice.signatoryTitle ?? settings.defaultSignatoryTitle ?? null,
+        signatoryUserId: invoice.signatoryUserId ?? null,
         status: "Draft",
         createdAt: new Date(),
       }).returning({ id: deliveryOrders.id });

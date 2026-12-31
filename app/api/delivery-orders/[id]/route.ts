@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { asc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { clientPos, deliveryOrderItems, deliveryOrders } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -40,6 +41,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       ensure(!po || po.clientId === ensurePositiveInt(body.clientId, "clientId"), "Surat jalan ini terhubung ke PO klien, kliennya tidak bisa diganti");
     }
 
+    const penanda = await penandaTanganDari(body);
     await db.transaction(async (tx) => {
       // Surat jalan dari CRM versi lama yang belum punya nomor tersimpan dikunci dulu sebelum tanggalnya diubah.
       await isiNomorKosong(tx, "SJ");
@@ -60,8 +62,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         introduction: nullableTrim(body.introduction, 2000),
         notes: nullableTrim(body.notes, 2000),
         closingNote: nullableTrim(body.closingNote, 2000),
-        signatoryName: nullableTrim(body.signatoryName, 200),
-        signatoryTitle: nullableTrim(body.signatoryTitle, 200),
+        ...penanda,
         status: trimString(body.status, 50) || "Draft",
       }).where(eq(deliveryOrders.id, deliveryId));
 

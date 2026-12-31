@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { clientPos, deliveryOrderItems, deliveryOrders, invoiceItems, invoices, quotationItems, quotations } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -53,6 +54,8 @@ export async function POST(request: NextRequest) {
       ensure(!po, `Proyek ini punya PO ${po?.poNumber ?? ""}. Buat surat jalan dari halaman PO agar sisa barang terhitung.`);
     }
 
+    const penanda = await penandaTanganDari(body);
+
     const newId = await db.transaction(async (tx) => {
       const nomor = await ambilNomor(tx, "SJ", date);
       const inserted = await tx.insert(deliveryOrders).values({
@@ -73,8 +76,7 @@ export async function POST(request: NextRequest) {
         introduction: nullableTrim(body.introduction, 2000),
         notes: nullableTrim(body.notes, 2000),
         closingNote: nullableTrim(body.closingNote, 2000),
-        signatoryName: nullableTrim(body.signatoryName, 200),
-        signatoryTitle: nullableTrim(body.signatoryTitle, 200),
+        ...penanda,
         status: trimString(body.status, 50) || "Draft",
         createdAt: new Date(),
       }).returning({ id: deliveryOrders.id });

@@ -125,6 +125,7 @@ export async function getQuotations(): Promise<QuotationListItem[]> {
       closingNote: quotations.closingNote,
       signatoryName: quotations.signatoryName,
       signatoryTitle: quotations.signatoryTitle,
+      signatoryUserId: quotations.signatoryUserId,
       subtotal: quotations.subtotal,
       tax: quotations.tax,
       total: quotations.total,
@@ -173,6 +174,7 @@ export async function getQuotations(): Promise<QuotationListItem[]> {
     closingNote: row.closingNote,
     signatoryName: row.signatoryName,
     signatoryTitle: row.signatoryTitle,
+    signatoryUserId: row.signatoryUserId ?? null,
     subtotal: row.subtotal ?? 0,
     tax: row.tax ?? 0,
     total: row.total ?? 0,
@@ -364,6 +366,9 @@ export async function getPayments(): Promise<PaymentListItem[]> {
       paymentAccountCode: payments.paymentAccountCode,
       date: payments.date,
       referenceCode: payments.referenceCode,
+      signatoryUserId: payments.signatoryUserId,
+      signatoryName: payments.signatoryName,
+      signatoryTitle: payments.signatoryTitle,
     })
     .from(payments)
     .innerJoin(clients, eq(payments.clientId, clients.id))
@@ -384,6 +389,9 @@ export async function getPayments(): Promise<PaymentListItem[]> {
     paymentAccountCode: row.paymentAccountCode,
     date: toIsoString(row.date),
     referenceCode: row.referenceCode,
+    signatoryUserId: row.signatoryUserId ?? null,
+    signatoryName: row.signatoryName ?? null,
+    signatoryTitle: row.signatoryTitle ?? null,
   }));
 }
 

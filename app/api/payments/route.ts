@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { payments } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
     const paymentMethod = nullableTrim(body.paymentMethod, 100);
     const paymentAccountCode = trimString(body.paymentAccountCode, 50) || "1002";
     const referenceCode = nullableTrim(body.referenceCode, 200);
+    const penanda = await penandaTanganDari(body);
 
     await ensurePaymentMatchesInvoice({ invoiceId, clientId, amount });
 
@@ -71,6 +73,7 @@ export async function POST(request: NextRequest) {
         paymentAccountCode,
         date: tanggal,
         referenceCode,
+        ...penanda,
       }).returning({ id: payments.id });
       await cekBayarTagihan(tx, invoiceId);
       return rows;

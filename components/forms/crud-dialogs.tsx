@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { KolomPenandaTangan, usePenandaTangan } from "@/components/forms/pilih-penanda-tangan";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/money";
 import { labelStatus } from "@/lib/label-status";
@@ -170,6 +171,8 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
   const [paymentMethod, setPaymentMethod] = useState("Bank Transfer");
   const [paymentAccountCode, setPaymentAccountCode] = useState(paymentAccounts[0]?.code ?? "1002");
   const [referenceCode, setReferenceCode] = useState("");
+  // Penanda tangan kwitansi (penerima uang) dipilih dari daftar user.
+  const ttd = usePenandaTangan(open);
 
   // Invoices filtered by selected client — only unpaid/partial (already filtered in options API).
   const filteredInvoices = useMemo(
@@ -237,6 +240,7 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
         paymentMethod,
         paymentAccountCode,
         referenceCode,
+        ...ttd.nilaiKirim,
       });
       toast.success("Pembayaran dicatat");
       setOpen(false);
@@ -377,6 +381,7 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
               <Label>No. referensi / bukti transfer</Label>
               <Input value={referenceCode} onChange={(e) => setReferenceCode(e.target.value)} placeholder="TRX-INV-0099" />
             </div>
+            <KolomPenandaTangan p={ttd} label="Penanda tangan kwitansi" />
           </div>
         </div>
         <DialogFooter>

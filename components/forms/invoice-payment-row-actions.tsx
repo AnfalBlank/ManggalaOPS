@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { KolomPenandaTangan, usePenandaTangan } from "@/components/forms/pilih-penanda-tangan";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { labelStatus, namaProyek } from "@/lib/label-status";
 import type { InvoiceListItem, PaymentListItem } from "@/lib/types";
@@ -85,6 +86,7 @@ export function PaymentRowActions({ row, clients, invoices, paymentAccounts = []
   const [paymentMethod, setPaymentMethod] = useState(row.paymentMethod ?? "");
   const [paymentAccountCode, setPaymentAccountCode] = useState(row.paymentAccountCode ?? paymentAccounts[0]?.code ?? "1002");
   const [referenceCode, setReferenceCode] = useState(row.referenceCode ?? "");
+  const ttd = usePenandaTangan(open, { userId: row.signatoryUserId, name: row.signatoryName, title: row.signatoryTitle });
   const [menyimpan, setMenyimpan] = useState(false);
   const filteredInvoices = invoices.filter((invoice) => !clientId || String(invoice.clientId ?? "") === clientId);
 
@@ -118,6 +120,7 @@ export function PaymentRowActions({ row, clients, invoices, paymentAccounts = []
             <div className="grid gap-2"><Label>Masuk ke akun</Label><Select value={paymentAccountCode} onValueChange={(value) => setPaymentAccountCode(value ?? "1002")}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih akun penerimaan">{(value: string) => { const akun = paymentAccounts.find((account) => account.code === value); return akun ? `${akun.code} - ${akun.name}` : value; }}</SelectValue></SelectTrigger><SelectContent>{paymentAccounts.map((account) => <SelectItem key={account.code} value={account.code}>{account.code} - {account.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-2"><Label>Cara bayar</Label><Input value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} /></div>
             <div className="grid gap-2"><Label>No. referensi (opsional)</Label><Input value={referenceCode} onChange={(event) => setReferenceCode(event.target.value)} /></div>
+            <KolomPenandaTangan p={ttd} label="Penanda tangan kwitansi" />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Batal</Button>
@@ -126,7 +129,7 @@ export function PaymentRowActions({ row, clients, invoices, paymentAccounts = []
               if (!(await tanyaSimpan("Simpan perubahan pembayaran?", "Jurnal pembayaran ikut diperbarui."))) return;
               setMenyimpan(true);
               try {
-                await requestJson(`/api/payments/${row.id}`, "PATCH", { clientId, invoiceId, amount, paymentMethod, paymentAccountCode, referenceCode });
+                await requestJson(`/api/payments/${row.id}`, "PATCH", { clientId, invoiceId, amount, paymentMethod, paymentAccountCode, referenceCode, ...ttd.nilaiKirim });
                 toast.success("Pembayaran diperbarui");
                 setOpen(false);
                 router.refresh();

@@ -420,7 +420,7 @@ export function FilterablePaymentsTable({ payments, clients, invoices, settings,
                 <TableCell>{payment.paymentAccountCode ?? "-"}</TableCell>
                 <TableCell className="text-right">{formatCurrency(payment.amount)}</TableCell>
                 <TableCell className="text-right">{tgl(payment.date)}</TableCell>
-                <TableCell className="text-center"><DownloadKwitansiButton payload={{ id: payment.code, client: payment.clientName, amount: payment.amount, description: `Pembayaran tagihan ${payment.invoiceCode}`, companyName: settings.companyName, companyEmail: settings.companyEmail, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, signatoryName: settings.defaultSignatoryName, signatoryTitle: settings.defaultSignatoryTitle, signatureImageUrl: settings.signatureImageUrl, stampImageUrl: settings.stampImageUrl }} /></TableCell>
+                <TableCell className="text-center"><DownloadKwitansiButton payload={{ id: payment.code, client: payment.clientName, amount: payment.amount, description: `Pembayaran tagihan ${payment.invoiceCode}`, companyName: settings.companyName, companyEmail: settings.companyEmail, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, signatoryName: payment.signatoryName || settings.defaultSignatoryName, signatoryTitle: payment.signatoryTitle || settings.defaultSignatoryTitle, signatureImageUrl: payment.signatoryUserId ? urlTtdUser(payment.signatoryUserId) : settings.signatureImageUrl, stampImageUrl: settings.stampImageUrl }} /></TableCell>
                 <TableCell className="text-right"><MenuAksi><PaymentRowActions row={payment} clients={clients} invoices={invoices} /></MenuAksi></TableCell>
               </TableRow>
             ))}

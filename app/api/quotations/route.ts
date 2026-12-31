@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { quotationItems, quotations } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -46,6 +47,8 @@ export async function POST(request: NextRequest) {
     const salahBerlaku = salahBerlakuSampai(tanggal, berlakuSampai);
     ensure(!salahBerlaku, salahBerlaku ?? "");
 
+    const penanda = await penandaTanganDari(body);
+
     const quotationId = await db.transaction(async (tx) => {
       const nomor = await ambilNomor(tx, "SP", tanggal);
       const inserted = await tx.insert(quotations).values({
@@ -63,8 +66,7 @@ export async function POST(request: NextRequest) {
         introduction: nullableTrim(body.introduction, 2000),
         terms: nullableTrim(body.terms, 5000),
         closingNote: nullableTrim(body.closingNote, 2000),
-        signatoryName: nullableTrim(body.signatoryName, 200),
-        signatoryTitle: nullableTrim(body.signatoryTitle, 200),
+        ...penanda,
         subtotal,
         tax,
         total,

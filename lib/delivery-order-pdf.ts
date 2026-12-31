@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
 import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
+import { drawSignatureAndStamp, fetchImageBase64 } from "@/lib/pdf-signature";
 
 const LABEL_PENGIRIMAN_PDF: Record<string, string> = {
   "Direct Delivery": "Antar langsung",
@@ -43,6 +44,7 @@ export type DeliveryOrderPdfData = {
   closingNote?: string | null;
   signatoryName?: string | null;
   signatoryTitle?: string | null;
+  signatureImageUrl?: string | null;
   companyName?: string | null;
   companyEmail?: string | null;
   companyPhone?: string | null;
@@ -79,7 +81,7 @@ type JsPdfWithLastAutoTable = jsPDF & {
  * footer banner with page numbering.
  */
 export async function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
-  const logo = await muatLogo();
+  const [logo, ttdPengirim] = await Promise.all([muatLogo(), fetchImageBase64(data.signatureImageUrl)]);
   const doc = new jsPDF("p", "mm", "a4");
   const letterNumber = buildLetterNumber(data.id, data.date);
 
@@ -246,6 +248,8 @@ export async function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
     const x = startX + index * (colWidth + colGap);
     doc.setFont("helvetica", "bold");
     doc.text(col.label, x + colWidth / 2, signY, { align: "center" });
+    // TTD penanda tangan (pengirim) dari profil user.
+    if (index === 0 && ttdPengirim) drawSignatureAndStamp(doc, x + colWidth / 2 - 22.5, signY + 5, ttdPengirim, null);
     doc.setDrawColor(180, 188, 196);
     doc.line(x, signY + 24, x + colWidth, signY + 24);
     doc.setFont("helvetica", "bold");

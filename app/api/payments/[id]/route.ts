@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { payments } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -30,6 +31,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       excludePaymentId: paymentId,
     });
 
+    // Penanda tangan kwitansi hanya diubah kalau form mengirimnya.
+    const penanda = "signatoryUserId" in body || "signatoryName" in body ? await penandaTanganDari(body) : {};
+
     await db.transaction(async (tx) => {
       await tx
       .update(payments)
@@ -40,6 +44,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         paymentMethod: nullableTrim(body.paymentMethod, 100),
         paymentAccountCode: trimString(body.paymentAccountCode, 50) || "1002",
         referenceCode: nullableTrim(body.referenceCode, 200),
+        ...penanda,
       })
       .where(eq(payments.id, paymentId));
       await cekBayarTagihan(tx, invoiceId);

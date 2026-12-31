@@ -8,6 +8,7 @@ import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/notifikasi";
 
 import { DownloadDeliveryOrderButton } from "@/components/pdf/download-delivery-order-button";
+import { urlTtdUser } from "@/lib/ttd-user";
 import { DeliveryOrderDialog, labelPengiriman } from "@/components/forms/delivery-order-dialogs";
 import { cocokKlien, opsiKlien, TableFilterBar } from "@/components/filters/table-filter-bar";
 import { Button } from "@/components/ui/button";
@@ -157,6 +158,7 @@ export function DeliveryOrdersTable({
                         closingNote: delivery.closingNote,
                         signatoryName: delivery.signatoryName ?? settings.defaultSignatoryName ?? null,
                         signatoryTitle: delivery.signatoryTitle ?? settings.defaultSignatoryTitle ?? null,
+                        signatureImageUrl: delivery.signatoryUserId ? urlTtdUser(delivery.signatoryUserId) : null,
                         companyName: settings.companyName,
                         companyEmail: settings.companyEmail,
                         companyPhone: settings.companyPhone,
@@ -195,6 +197,7 @@ export function DeliveryOrdersTable({
                         closingNote: delivery.closingNote,
                         signatoryName: delivery.signatoryName,
                         signatoryTitle: delivery.signatoryTitle,
+                        signatoryUserId: delivery.signatoryUserId,
                         status: delivery.status,
                         items: delivery.items.map((item) => ({
                           description: item.description,

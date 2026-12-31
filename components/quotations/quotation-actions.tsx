@@ -20,6 +20,7 @@ import { labelStatus, namaProyek } from "@/lib/label-status";
 import type { QuotationListItem } from "@/lib/types";
 import { isWithinPeriod, type FilterPeriod } from "@/lib/view-filters";
 import { MenuAksi } from "@/components/ui/menu-aksi";
+import { urlTtdUser } from "@/lib/ttd-user";
 
 const quotationStatusOptions = [
   { label: "Semua status", value: "all" },
@@ -148,10 +149,10 @@ export function QuotationActionsTable({
                         introduction: quote.introduction,
                         terms: quote.terms,
                         closingNote: quote.closingNote,
-                        // Penawaran selalu atas nama penanda tangan penawaran (marketing) + tanda tangannya.
-                        signatoryName: settings.quotationSignatoryName || "Adiatma Pasau",
-                        signatoryTitle: settings.quotationSignatoryTitle || "Manager Marketing",
-                        signatureImageUrl: settings.quotationSignatureImageUrl ?? null,
+                        // Penanda tangan dipilih dari user: nama, jabatan & TTD orang itu. Penawaran lama: penanda tangan penawaran dari Setelan.
+                        signatoryName: quote.signatoryUserId ? quote.signatoryName : settings.quotationSignatoryName || "Adiatma Pasau",
+                        signatoryTitle: quote.signatoryUserId ? quote.signatoryTitle : settings.quotationSignatoryTitle || "Manager Marketing",
+                        signatureImageUrl: quote.signatoryUserId ? urlTtdUser(quote.signatoryUserId) : settings.quotationSignatureImageUrl ?? null,
                         stampImageUrl: null,
                         items: quote.items,
                         subtotal: quote.subtotal,

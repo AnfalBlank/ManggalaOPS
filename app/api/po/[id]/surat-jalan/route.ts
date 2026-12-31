@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { clientPos, deliveryOrderItems, deliveryOrders } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const settings = await getAppSettings();
     const tanggal = body.date ? new Date(body.date) : new Date();
     ensure(!Number.isNaN(tanggal.getTime()), "Tanggal surat jalan tidak valid");
+    const penanda = await penandaTanganDari(body);
     const { sjId, nomor } = await db.transaction(async (tx) => {
       const nomor = await ambilNomor(tx, "SJ", tanggal);
       const [sj] = await tx
@@ -60,8 +62,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           recipientPhone: nullableTrim(body.recipientPhone, 50),
           subject: "Surat Jalan",
           notes: nullableTrim(body.notes, 2000),
-          signatoryName: nullableTrim(body.signatoryName, 200) ?? settings.defaultSignatoryName ?? null,
-          signatoryTitle: nullableTrim(body.signatoryTitle, 200) ?? settings.defaultSignatoryTitle ?? null,
+          signatoryUserId: penanda.signatoryUserId,
+          signatoryName: penanda.signatoryName ?? settings.defaultSignatoryName ?? null,
+          signatoryTitle: penanda.signatoryTitle ?? settings.defaultSignatoryTitle ?? null,
           status: "Draft",
           createdAt: new Date(),
         })

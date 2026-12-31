@@ -160,6 +160,7 @@ export const quotations = sqliteTable('quotations', {
   closingNote: text('closing_note'),
   signatoryName: text('signatory_name'),
   signatoryTitle: text('signatory_title'),
+  signatoryUserId: integer('signatory_user_id').references(() => users.id),
   subtotal: real('subtotal'),
   tax: real('tax_ppn'),
   total: real('total'),
@@ -229,6 +230,9 @@ export const payments = sqliteTable('payments', {
   paymentAccountCode: text('payment_account_code').references(() => accounts.code),
   date: integer('date', { mode: 'timestamp' }).notNull(),
   referenceCode: text('reference_code'),
+  signatoryUserId: integer('signatory_user_id').references(() => users.id),
+  signatoryName: text('signatory_name'),
+  signatoryTitle: text('signatory_title'),
 });
 
 export const expenses = sqliteTable('expenses', {
@@ -296,6 +300,7 @@ export const deliveryOrders = sqliteTable('delivery_orders', {
   closingNote: text('closing_note'),
   signatoryName: text('signatory_name'),
   signatoryTitle: text('signatory_title'),
+  signatoryUserId: integer('signatory_user_id').references(() => users.id),
   status: text('status').default('Draft'),
   createdAt: integer('created_at', { mode: 'timestamp' }),
 });

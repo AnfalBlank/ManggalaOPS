@@ -65,6 +65,7 @@ export type QuotationListItem = {
   closingNote: string | null;
   signatoryName: string | null;
   signatoryTitle: string | null;
+  signatoryUserId: number | null;
   subtotal: number;
   tax: number;
   total: number;
@@ -137,6 +138,9 @@ export type PaymentListItem = {
   paymentAccountCode?: string | null;
   date: string | null;
   referenceCode: string | null;
+  signatoryUserId: number | null;
+  signatoryName: string | null;
+  signatoryTitle: string | null;
 };
 
 export type DashboardSummary = {

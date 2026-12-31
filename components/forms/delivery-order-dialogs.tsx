@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { KolomPenandaTangan, usePenandaTangan } from "@/components/forms/pilih-penanda-tangan";
 import { labelStatus } from "@/lib/label-status";
 import { hariIniLokal } from "@/lib/tanggal-lokal";
 
@@ -46,6 +47,7 @@ type DeliveryOrderForm = {
   closingNote?: string | null;
   signatoryName?: string | null;
   signatoryTitle?: string | null;
+  signatoryUserId?: number | null;
   status?: string | null;
   items?: Array<{ description: string; qty: number; unit: string | null; serialNumber: string | null; notes: string | null }>;
 };
@@ -117,8 +119,9 @@ function DeliveryOrderDialogForm({
   const [introduction, setIntroduction] = useState<string>(delivery?.introduction ?? DEFAULT_INTRO);
   const [notes, setNotes] = useState<string>(delivery?.notes ?? DEFAULT_NOTES);
   const [closingNote, setClosingNote] = useState<string>(delivery?.closingNote ?? DEFAULT_CLOSING);
-  const [signatoryName, setSignatoryName] = useState<string>(delivery?.signatoryName ?? defaultSignatoryName ?? "Adiatma Pasau");
-  const [signatoryTitle, setSignatoryTitle] = useState<string>(delivery?.signatoryTitle ?? defaultSignatoryTitle ?? "Manager Marketing");
+  // Penanda tangan (pengirim) dipilih dari daftar user (jabatan & TTD dari profil masing-masing).
+  const ttd = usePenandaTangan(open, { userId: delivery?.signatoryUserId, name: delivery?.signatoryName ?? defaultSignatoryName ?? "Adiatma Pasau", title: delivery?.signatoryTitle ?? defaultSignatoryTitle ?? "Manager Marketing" });
+  const { setName: setSignatoryName, setTitle: setSignatoryTitle } = ttd;
   const [status, setStatus] = useState<string>(delivery?.status ?? "Draft");
   const [items, setItems] = useState<DeliveryOrderItemForm[]>(
     delivery?.items?.length
@@ -388,8 +391,7 @@ function DeliveryOrderDialogForm({
               <div className="grid gap-2 md:col-span-2"><Label>Kalimat pembuka</Label><Textarea rows={2} value={introduction} onChange={(event) => setIntroduction(event.target.value)} /></div>
               <div className="grid gap-2 md:col-span-2"><Label>Catatan pengiriman</Label><Textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></div>
               <div className="grid gap-2 md:col-span-2"><Label>Kalimat penutup</Label><Textarea rows={2} value={closingNote} onChange={(event) => setClosingNote(event.target.value)} /></div>
-              <div className="grid gap-2"><Label>Nama penanda tangan</Label><Input value={signatoryName} onChange={(event) => setSignatoryName(event.target.value)} /></div>
-              <div className="grid gap-2"><Label>Jabatan penanda tangan</Label><Input value={signatoryTitle} onChange={(event) => setSignatoryTitle(event.target.value)} /></div>
+              <KolomPenandaTangan p={ttd} label="Penanda tangan (pengirim)" />
             </div>
           </div>
         </div>
@@ -417,8 +419,7 @@ function DeliveryOrderDialogForm({
                   introduction,
                   notes,
                   closingNote,
-                  signatoryName,
-                  signatoryTitle,
+                  ...ttd.nilaiKirim,
                   status,
                   items: items.map((item) => ({
                     description: item.description.trim(),
