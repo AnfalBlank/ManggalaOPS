@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { drawSignatureAndStamp, preloadSignatureStamp } from "@/lib/pdf-signature";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
+import { kakiSurat, kopSurat, muatLogo } from "@/lib/pdf-kop";
 
 type ReceiptPdfData = {
   id: string;
@@ -52,10 +53,10 @@ export const generateKwitansiPDF = async (paymentData: ReceiptPdfData) => {
     format: [148, 210],
   });
 
-  const sigStamp = await preloadSignatureStamp({
-    signatureImageUrl: paymentData.signatureImageUrl,
-    stampImageUrl: paymentData.stampImageUrl,
-  });
+  const [sigStamp, logo] = await Promise.all([
+    preloadSignatureStamp({ signatureImageUrl: paymentData.signatureImageUrl, stampImageUrl: paymentData.stampImageUrl }),
+    muatLogo(),
+  ]);
 
   const amountInWords = toWordsId(paymentData.amount);
   // `id` = nomor kwitansi tersimpan: lama "KWT-PAY-0005", baru "0017/MUI/KW/XI/2026".
@@ -77,108 +78,64 @@ export const generateKwitansiPDF = async (paymentData: ReceiptPdfData) => {
     }
   };
 
-  doc.setFillColor(255, 255, 255);
-  doc.rect(0, 0, 210, 148, "F");
-
-  doc.setFillColor(19, 70, 122);
-  doc.rect(0, 0, 210, 8, "F");
-  doc.setFillColor(47, 128, 237);
-  doc.rect(0, 8, 210, 4, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(19, 70, 122);
-  doc.setFontSize(18);
-  doc.text(companyName, 14, 20);
-
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(90);
-  doc.setFontSize(7.2);
-  doc.text("Solusi TI • Pengadaan • Pengembangan Software • Infrastruktur", 14, 25);
-  doc.text(`${companyAddress} • ${companyPhone} • ${companyEmail}`, 14, 29.5);
-
-  doc.setDrawColor(0, 0, 0);
-  doc.setLineWidth(0.3);
-  doc.line(14, 34, 196, 34);
-
-  doc.setFont("times", "bold");
-  doc.setTextColor(0, 0, 0);
-  doc.setFontSize(15);
-  doc.text("KWITANSI PEMBAYARAN", 105, 43, { align: "center" });
+  // Kop seragam (lib/pdf-kop.ts) dengan judul di tengah + nomor kwitansi.
+  const kop = { companyName, companyEmail, companyPhone, companyAddress };
+  const s = kopSurat(doc, kop, logo, { judul: "Kwitansi Pembayaran", nomor: receiptNumber, ringkas: true });
 
   const labelX = 16;
-  const colonX = 45;
-  const valueX = 49;
-  const contentRightEdge = 136;
-  const signatureX = 150;
+  const colonX = 50;
+  const valueX = 54;
+  const kananPenuh = 194;
+  const kananSempit = 132;
+  const signatureX = 146;
 
+  const baris = (label: string, nilai: string, y: number, kanan: number, tebal = false) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(0);
+    doc.text(label, labelX, y);
+    doc.text(":", colonX, y);
+    doc.setFont("helvetica", tebal ? "bold" : "normal");
+    const lines = doc.splitTextToSize(nilai, kanan - valueX) as string[];
+    doc.text(lines, valueX, y);
+    const akhir = y + (lines.length - 1) * 4.2;
+    dottedLine(valueX, kanan, akhir + 1.2);
+    return akhir;
+  };
+
+  let y = s + 1;
+  y = baris("Telah terima dari", paymentData.client, y, kananPenuh) + 8;
+  y = baris("Uang sejumlah", formatCurrency(paymentData.amount), y, kananPenuh, true) + 8;
+  y = baris("Terbilang", amountInWords, y, kananPenuh) + 8;
+  const ySign = y - 2;
+  y = baris("Untuk pembayaran", paymentData.description, y, kananSempit) + 10;
+
+  // Kotak nominal di kiri bawah.
+  doc.setFillColor(236, 244, 255);
+  doc.setDrawColor(19, 70, 122);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(labelX, y - 5.5, 62, 10, 1.5, 1.5, "FD");
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
-  doc.text("No. Kwitansi", labelX, 53);
-  doc.text(":", colonX, 53);
-  doc.setFont("helvetica", "normal");
-  doc.text(receiptNumber, valueX, 53);
-  dottedLine(valueX, 194, 54);
+  doc.setFontSize(11);
+  doc.setTextColor(19, 70, 122);
+  doc.text(formatCurrency(paymentData.amount), labelX + 31, y + 1.2, { align: "center" });
 
+  // Tanda tangan di kanan.
+  doc.setTextColor(0);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.text(today, signatureX, ySign);
+  doc.text("Penerima,", signatureX, ySign + 5);
+  drawSignatureAndStamp(doc, signatureX - 2, ySign + 7, sigStamp.signatureB64, sigStamp.stampB64);
   doc.setFont("helvetica", "bold");
-  doc.text("Tanggal", labelX, 60);
-  doc.text(":", colonX, 60);
+  doc.text(signatoryName, signatureX, ySign + 26);
+  doc.setLineWidth(0.2);
+  doc.setDrawColor(0);
+  doc.line(signatureX, ySign + 27.2, 194, ySign + 27.2);
   doc.setFont("helvetica", "normal");
-  doc.text(today, valueX, 60);
-  dottedLine(valueX, 194, 61);
+  doc.text(signatoryTitle, signatureX, ySign + 31.5);
 
-  doc.setFont("helvetica", "bold");
-  doc.text("Telah Terima Dari", labelX, 70);
-
-  doc.text("Nama", labelX, 78);
-  doc.text(":", colonX, 78);
-  doc.setFont("helvetica", "normal");
-  doc.text(paymentData.client, valueX, 78);
-  dottedLine(valueX, 194, 79);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Uang Sejumlah", labelX, 86);
-  doc.text(":", colonX, 86);
-  doc.setFont("helvetica", "normal");
-  doc.text(formatCurrency(paymentData.amount), valueX, 86);
-  dottedLine(valueX, 194, 87);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Terbilang", labelX, 94);
-  doc.text(":", colonX, 94);
-  doc.setFont("helvetica", "normal");
-  doc.text(amountInWords, valueX, 94);
-  dottedLine(valueX, 194, 95);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Untuk Pembayaran", labelX, 106);
-  doc.text(":", colonX, 106);
-  doc.setFont("helvetica", "bold");
-  doc.text(paymentData.description.toUpperCase(), valueX, 106);
-  dottedLine(valueX, contentRightEdge, 107);
-
-  doc.setFont("helvetica", "normal");
-  doc.text(`Nomor     : ${nomorPembayaran}`, labelX, 116);
-  doc.text(`Tanggal   : ${today}`, labelX, 122);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Terbilang", labelX, 132);
-  doc.text(":", colonX, 132);
-  doc.setFont("helvetica", "normal");
-  doc.text(amountInWords, valueX, 132);
-  dottedLine(valueX, contentRightEdge, 133);
-
-  doc.setFont("helvetica", "normal");
-  doc.text(today, signatureX, 104);
-  doc.text("Penerima,", signatureX, 111);
-
-  // Draw digital signature and stamp in the kwitansi signature area.
-  drawSignatureAndStamp(doc, signatureX - 2, 113, sigStamp.signatureB64, sigStamp.stampB64);
-
-  doc.setFont("helvetica", "bold");
-  doc.text(signatoryName, signatureX, 131);
-  dottedLine(signatureX, 191, 132);
-  doc.setFont("helvetica", "normal");
-  doc.text(signatoryTitle, signatureX + 13, 138);
+  kakiSurat(doc, kop);
 
   tampilkanPdf(doc, `Kwitansi_${nomorPembayaran.replace(/\//g, "-")}.pdf`);
 };

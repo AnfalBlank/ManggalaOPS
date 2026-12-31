@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/format";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
+import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
 
 type FinancialSummary = {
   totalRevenue: number;
@@ -21,32 +22,25 @@ type FinancialSummary = {
   receivables: number;
 };
 
-function drawDocumentHeader(doc: jsPDF, title: string, subtitle: string) {
-  doc.setFillColor(19, 70, 122);
-  doc.rect(0, 0, 210, 10, "F");
-  doc.setFillColor(47, 128, 237);
-  doc.rect(0, 10, 210, 4, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(19, 70, 122);
-  doc.setFontSize(18);
-  doc.text(title, 14, 24);
+// Kop seragam (lib/pdf-kop.ts) + judul laporan di tengah. Kembalikan y awal konten.
+function drawDocumentHeader(doc: jsPDF, logo: string | null, title: string, subtitle: string) {
+  const y = kopSurat(doc, {}, logo, { judul: title, keterangan: subtitle });
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(90);
-  doc.setFontSize(9);
-  doc.text(subtitle, 14, 30);
-  doc.line(14, 36, 196, 36);
+  doc.setFontSize(8);
+  doc.setTextColor(100);
+  doc.text(`Dibuat: ${new Date().toLocaleString("id-ID")}`, 196, y - 3, { align: "right" });
+  doc.setTextColor(0);
+  return y;
 }
 
 export function AccountingFinancialReport({ summary, periodLabel }: { summary: FinancialSummary; periodLabel: string }) {
-  const exportPdf = () => {
+  const exportPdf = async () => {
     const doc = new jsPDF("p", "mm", "a4");
-    drawDocumentHeader(doc, "Laporan Keuangan", `Periode ${periodLabel}`);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text(`Dibuat: ${new Date().toLocaleString("id-ID")}`, 14, 44);
+    const awal = drawDocumentHeader(doc, await muatLogo(), "Laporan Keuangan", `Periode ${periodLabel}`);
 
     autoTable(doc, {
-      startY: 50,
+      startY: awal,
+        margin: { top: 18, bottom: 16 },
       head: [["Kelompok", "Nilai"]],
       body: [
         ["Pendapatan", formatCurrency(summary.totalRevenue)],
@@ -63,6 +57,10 @@ export function AccountingFinancialReport({ summary, periodLabel }: { summary: F
       headStyles: { fillColor: [19, 70, 122] },
       styles: { fontSize: 9 },
     });
+
+    pitaAtas(doc);
+
+    kakiSurat(doc, {});
 
     tampilkanPdf(doc, `laporan-keuangan-${new Date().toISOString().slice(0, 10)}.pdf`);
   };

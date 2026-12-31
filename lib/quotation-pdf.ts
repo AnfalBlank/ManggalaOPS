@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { drawSignatureAndStamp, preloadSignatureStamp } from "@/lib/pdf-signature";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
+import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
 
 export type QuotationPdfItem = {
   description: string;
@@ -96,36 +97,24 @@ export async function generateQuotationPDF(data: QuotationPdfData) {
   const doc = new jsPDF("p", "mm", "a4");
   const letterNumber = buildLetterNumber(data.id, data.date);
 
-  const sigStamp = await preloadSignatureStamp({
-    signatureImageUrl: data.signatureImageUrl,
-    stampImageUrl: data.stampImageUrl,
-  });
+  const [sigStamp, logo] = await Promise.all([
+    preloadSignatureStamp({ signatureImageUrl: data.signatureImageUrl, stampImageUrl: data.stampImageUrl }),
+    muatLogo(),
+  ]);
 
   const companyName = data.companyName || "PT. Manggala Utama Indonesia";
   const companyEmail = data.companyEmail || "admin@manggala-utama.id";
   const companyPhone = data.companyPhone || "+62 878-8424-1703";
   const companyAddress = data.companyAddress || "Jakarta";
 
-  // ========== PAGE 1 HEADER ==========
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(19, 70, 122);
-  doc.setFontSize(20);
-  doc.text(companyName, 14, 22);
-
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(90);
-  doc.setFontSize(8.3);
-  doc.text("IT Solutions • Procurement • Software Development • Infrastructure", 14, 28);
-  doc.text(`${companyAddress} • ${companyPhone} • ${companyEmail}`, 14, 33);
-
-  doc.setDrawColor(160);
-  doc.setLineWidth(0.3);
-  doc.line(14, 38, 196, 38);
+  // ========== KOP (seragam, lib/pdf-kop.ts) ==========
+  const kop = { companyName, companyEmail, companyPhone, companyAddress };
+  const awal = kopSurat(doc, kop, logo);
 
   // ========== LETTER INFO ==========
   doc.setTextColor(0);
   doc.setFontSize(10);
-  const infoY = 46;
+  const infoY = awal + 1;
   const fields = [
     ["Nomor", letterNumber],
     ["Tanggal", format(data.date, "dd MMMM yyyy", { locale: localeId })],
@@ -303,24 +292,8 @@ export async function generateQuotationPDF(data: QuotationPdfData) {
     }
   }
 
-  // ========== BANNERS ON ALL PAGES ==========
-  const pages = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages();
-  for (let i = 1; i <= pages; i++) {
-    doc.setPage(i);
-    // Top banner
-    doc.setFillColor(19, 70, 122);
-    doc.rect(0, 0, 210, 8, "F");
-    doc.setFillColor(47, 128, 237);
-    doc.rect(0, 8, 210, 3.5, "F");
-    // Bottom banner
-    doc.setFillColor(19, 70, 122);
-    doc.rect(0, 287, 210, 10, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.text(`${companyName}  •  ${companyEmail}  •  ${companyAddress}`, 14, 292.5);
-    doc.text(`Halaman ${i} dari ${pages}`, 196, 292.5, { align: "right" });
-  }
+  pitaAtas(doc);
+  kakiSurat(doc, kop);
 
   tampilkanPdf(doc, `${letterNumber.replace(/\//g, "-")}.pdf`);
 }

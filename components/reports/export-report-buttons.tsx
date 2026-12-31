@@ -55,7 +55,7 @@ export function ExportReportButtons({
     setMembuat(true);
     try {
       const { unduhLaporanPdf } = await import("@/lib/laporan-pdf");
-      unduhLaporanPdf({ ...pdf, rows, namaFile: filenamePrefix });
+      await unduhLaporanPdf({ ...pdf, rows, namaFile: filenamePrefix });
     } catch {
       toast.error("PDF gagal dibuat, coba lagi.");
     } finally {

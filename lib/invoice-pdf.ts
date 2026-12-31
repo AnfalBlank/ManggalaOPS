@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { drawSignatureAndStamp, preloadSignatureStamp } from "@/lib/pdf-signature";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
+import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
 
 export type InvoicePdfItem = {
   description: string;
@@ -70,10 +71,10 @@ export async function generateInvoiceLetterPDF(data: InvoicePdfData) {
   const doc = new jsPDF("p", "mm", "a4");
   const letterNumber = buildLetterNumber(data.id, data.date);
 
-  const sigStamp = await preloadSignatureStamp({
-    signatureImageUrl: data.signatureImageUrl,
-    stampImageUrl: data.stampImageUrl,
-  });
+  const [sigStamp, logo] = await Promise.all([
+    preloadSignatureStamp({ signatureImageUrl: data.signatureImageUrl, stampImageUrl: data.stampImageUrl }),
+    muatLogo(),
+  ]);
 
   const companyName = data.companyName || "PT. Manggala Utama Indonesia";
   const companyEmail = data.companyEmail || "admin@manggala-utama.id";
@@ -82,39 +83,22 @@ export async function generateInvoiceLetterPDF(data: InvoicePdfData) {
   const invoiceTitle = data.subject || "INVOICE";
   const outstandingAmount = data.outstandingAmount ?? Math.max(data.total - (data.amountPaid ?? 0), 0);
 
-  // ========== HEADER ==========
-  doc.setTextColor(20, 41, 68);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.text(companyName, 14, 22);
-
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(90);
-  doc.setFontSize(8.5);
-  doc.text(companyAddress, 14, 28);
-  doc.text(`${companyPhone} • ${companyEmail}`, 14, 33);
-
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(14, 77, 146);
-  doc.setFontSize(24);
-  doc.text(invoiceTitle.toUpperCase(), 196, 22, { align: "right" });
-
-  doc.setDrawColor(200, 210, 220);
-  doc.setLineWidth(0.3);
-  doc.line(14, 38, 196, 38);
+  // ========== KOP (seragam, lib/pdf-kop.ts) ==========
+  const kop = { companyName, companyEmail, companyPhone, companyAddress };
+  const awal = kopSurat(doc, kop, logo, { judul: invoiceTitle, nomor: letterNumber });
 
   // ========== RECIPIENT + DETAILS ==========
   doc.setTextColor(20, 41, 68);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
-  doc.text("DITAGIHKAN KEPADA", 14, 46);
-  doc.text("DETAIL TAGIHAN", 126, 46);
+  doc.text("DITAGIHKAN KEPADA", 14, awal);
+  doc.text("DETAIL TAGIHAN", 126, awal);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   // Kolom kiri dibatasi 104 mm biar alamat panjang turun ke baris baru, gak numpuk ke "Detail invoice" di kanan.
   const lebarKiri = 104;
-  let leftY = 53;
+  let leftY = awal + 7;
   for (const teks of [data.recipientName || data.client, data.recipientCompany, data.recipientAddress || "Di tempat"]) {
     if (!teks) continue;
     const baris = doc.splitTextToSize(teks, lebarKiri) as string[];
@@ -123,7 +107,7 @@ export async function generateInvoiceLetterPDF(data: InvoicePdfData) {
   }
   leftY -= 5;
 
-  let infoY = 53;
+  let infoY = awal + 7;
   const infoRows: [string, string][] = [
     ["Nomor", letterNumber],
     ["Tanggal", format(data.date, "dd MMMM yyyy", { locale: localeId })],
@@ -257,20 +241,8 @@ export async function generateInvoiceLetterPDF(data: InvoicePdfData) {
   doc.setFont("helvetica", "normal");
   doc.text(data.signatoryTitle || "Manager Marketing", signX, signY);
 
-  // ========== FOOTER ON ALL PAGES ==========
-  const pages = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages();
-  for (let i = 1; i <= pages; i++) {
-    doc.setPage(i);
-    doc.setFillColor(14, 77, 146);
-    doc.rect(0, 0, 210, 10, "F");
-    doc.setFillColor(14, 77, 146);
-    doc.rect(0, 287, 210, 10, "F");
-    doc.setTextColor(255);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.text(`${companyName}  •  ${companyEmail}  •  ${companyPhone}`, 14, 292.5);
-    doc.text(`Halaman ${i} dari ${pages}`, 196, 292.5, { align: "right" });
-  }
+  pitaAtas(doc);
+  kakiSurat(doc, kop);
 
   tampilkanPdf(doc, `${letterNumber.replace(/\//g, "-")}.pdf`);
 }

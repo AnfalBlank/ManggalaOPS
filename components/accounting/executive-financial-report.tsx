@@ -11,17 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/lib/format";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
+import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
 import { awalBulanLokal, hariIniLokal } from "@/lib/tanggal-lokal";
 
 type AccountRow = { code: string; name: string; type: string; balance: number };
 
-function drawHeader(doc: jsPDF, title: string, subtitle: string) {
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.text(title, 14, 18);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(subtitle, 14, 25);
+// Kop seragam (lib/pdf-kop.ts) + judul laporan di tengah. Kembalikan y awal konten.
+function drawHeader(doc: jsPDF, logo: string | null, title: string, subtitle: string) {
+  return kopSurat(doc, {}, logo, { judul: title, keterangan: subtitle });
 }
 
 function formatPeriodLabel(startDate: string, endDate: string) {
@@ -73,12 +70,12 @@ export function ExecutiveFinancialReport() {
     return { currentAssets, fixedAssets, liabilities, equity, totalAssets, totalLiabilities, retainedEarnings, totalEquity };
   }, [cutoffAccounts, incomeStatement.netIncome]);
 
-  const exportPdf = () => {
+  const exportPdf = async () => {
     const doc = new jsPDF("p", "mm", "a4");
-    drawHeader(doc, "Laporan Keuangan Eksekutif PT. Manggala Utama Indonesia", formatPeriodLabel(startDate, endDate));
+    const awal = drawHeader(doc, await muatLogo(), "Laporan Keuangan Eksekutif", formatPeriodLabel(startDate, endDate));
 
     autoTable(doc, {
-      startY: 34,
+      startY: awal,
       theme: "grid",
       body: [["A. LAPORAN LABA RUGI", ""]],
       styles: { fontStyle: "bold", fillColor: [255, 255, 255], textColor: [0, 0, 0] },
@@ -154,6 +151,8 @@ export function ExecutiveFinancialReport() {
       },
       columnStyles: { 1: { halign: "right" } },
     });
+    pitaAtas(doc);
+    kakiSurat(doc, {});
     tampilkanPdf(doc, `laporan-keuangan-eksekutif-${endDate}.pdf`);
   };
 

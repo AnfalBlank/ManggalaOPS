@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { tampilkanPdf } from "@/lib/dokumen-pdf";
+import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
 
 const LABEL_PENGIRIMAN_PDF: Record<string, string> = {
   "Direct Delivery": "Antar langsung",
@@ -77,7 +78,8 @@ type JsPdfWithLastAutoTable = jsPDF & {
  * recipient + meta blocks, gold-highlighted item table, and the standard
  * footer banner with page numbering.
  */
-export function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
+export async function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
+  const logo = await muatLogo();
   const doc = new jsPDF("p", "mm", "a4");
   const letterNumber = buildLetterNumber(data.id, data.date);
 
@@ -87,37 +89,19 @@ export function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
   const companyAddress = data.companyAddress || "Jakarta";
   const headerTitle = "SURAT JALAN";
 
-  doc.setFillColor(14, 77, 146);
-  doc.rect(0, 0, 210, 10, "F");
-
-  doc.setTextColor(20, 41, 68);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
-  doc.text(companyName, 14, 22);
-
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(90);
-  doc.setFontSize(8.5);
-  doc.text(companyAddress, 14, 28);
-  doc.text(`${companyPhone} • ${companyEmail}`, 14, 33);
-
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(14, 77, 146);
-  doc.setFontSize(26);
-  doc.text(headerTitle, 196, 22, { align: "right" });
-
-  doc.setDrawColor(215, 221, 228);
-  doc.line(14, 40, 196, 40);
+  // Kop seragam (lib/pdf-kop.ts): logo, alamat, lalu judul di tengah + nomor.
+  const kop = { companyName, companyEmail, companyPhone, companyAddress };
+  const awal = kopSurat(doc, kop, logo, { judul: headerTitle, nomor: letterNumber });
 
   doc.setTextColor(20, 41, 68);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("DIKIRIM KEPADA", 14, 50);
-  doc.text("DETAIL PENGIRIMAN", 126, 50);
+  doc.text("DIKIRIM KEPADA", 14, awal);
+  doc.text("DETAIL PENGIRIMAN", 126, awal);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  let leftY = 57;
+  let leftY = awal + 7;
   doc.text(data.recipientName || data.client, 14, leftY);
   leftY += 5;
   if (data.recipientCompany) {
@@ -131,7 +115,7 @@ export function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
   }
 
   const infoX = 126;
-  let infoY = 57;
+  let infoY = awal + 7;
   const infoRows: Array<[string, string]> = [
     ["Nomor", letterNumber],
     ["Tanggal", format(data.date, "dd MMMM yyyy", { locale: localeId })],
@@ -153,7 +137,7 @@ export function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
     infoY += 6;
   });
 
-  let y = Math.max(leftY + 10, infoY + 4, 92);
+  let y = Math.max(leftY + 10, infoY + 4);
   y = drawWrappedText(
     doc,
     data.introduction ||
@@ -272,22 +256,8 @@ export function generateDeliveryOrderPDF(data: DeliveryOrderPdfData) {
     }
   });
 
-  // Header/footer banners on every page (consistent with invoice & quotation).
-  const pageCount = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages();
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-
-    doc.setFillColor(14, 77, 146);
-    doc.rect(0, 0, 210, 10, "F");
-
-    doc.setFillColor(14, 77, 146);
-    doc.rect(0, 287, 210, 10, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.text(`${companyName}  •  ${companyEmail}  •  ${companyPhone}`, 14, 293);
-    doc.text(`Halaman ${i} dari ${pageCount}`, 196, 293, { align: "right" });
-  }
+  pitaAtas(doc);
+  kakiSurat(doc, kop);
 
   tampilkanPdf(doc, `${letterNumber.replace(/\//g, "-")}.pdf`);
 }

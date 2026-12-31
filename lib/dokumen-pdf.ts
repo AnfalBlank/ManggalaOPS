@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { drawSignatureAndStamp, preloadSignatureStamp } from "@/lib/pdf-signature";
+import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
 
 // PDF ditampilkan di panel kanan halaman yang sama (components/layout/panel-pdf.tsx), bukan tab baru.
 // Panel dipasang di AppShell; di luar AppShell (mis. halaman login) jatuh ke tab baru / unduh.
@@ -103,9 +104,6 @@ async function susunPoSupplierPdf(data: PoSupplierPdf, kop: Kop, draf: boolean |
   const doc = new jsPDF("p", "mm", "a4");
   const nomor = data.code?.includes("/") ? data.code : nomorSurat(data.id, "PO", data.date);
   const companyName = kop.companyName || "PT. Manggala Utama Indonesia";
-  const companyEmail = kop.companyEmail || "admin@manggala-utama.id";
-  const companyPhone = kop.companyPhone || "+62 878-8424-1703";
-  const companyAddress = kop.companyAddress || "Jakarta";
   const tanggal = (d: Date) => format(d, "dd MMMM yyyy", { locale: localeId });
   const BAWAH = 280;
   const halamanBaru = () => {
@@ -118,26 +116,15 @@ async function susunPoSupplierPdf(data: PoSupplierPdf, kop: Kop, draf: boolean |
     return y + lines.length * lh;
   };
 
-  const ttd = await preloadSignatureStamp({ signatureImageUrl: data.signatureImageUrl, stampImageUrl: data.stampImageUrl });
+  const [ttd, logo] = await Promise.all([preloadSignatureStamp({ signatureImageUrl: data.signatureImageUrl, stampImageUrl: data.stampImageUrl }), muatLogo()]);
 
-  // ===== KOP =====
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(19, 70, 122);
-  doc.setFontSize(20);
-  doc.text(companyName, 14, 22);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(90);
-  doc.setFontSize(8.3);
-  doc.text("IT Solutions • Procurement • Software Development • Infrastructure", 14, 28);
-  doc.text(`${companyAddress} • ${companyPhone} • ${companyEmail}`, 14, 33);
-  doc.setDrawColor(160);
-  doc.setLineWidth(0.3);
-  doc.line(14, 38, 196, 38);
+  // ===== KOP (seragam, lib/pdf-kop.ts) =====
+  const awal = kopSurat(doc, kop, logo);
 
   // ===== NOMOR SURAT =====
   doc.setTextColor(0);
   doc.setFontSize(10);
-  const infoY = 46;
+  const infoY = awal + 1;
   const info: [string, string][] = [
     ["Nomor", nomor],
     ["Tanggal", tanggal(data.date)],
@@ -238,26 +225,19 @@ async function susunPoSupplierPdf(data: PoSupplierPdf, kop: Kop, draf: boolean |
   y += 4.5;
   doc.setFont("helvetica", "normal");
   doc.text("Procurement", signX, y);
-  y += 4.5;
-  doc.setFontSize(9);
-  doc.setTextColor(90);
-  doc.text(companyName, signX, y);
+  if (data.signatoryName) {
+    y += 4.5;
+    doc.setFontSize(9);
+    doc.setTextColor(90);
+    doc.text(companyName, signX, y);
+  }
 
-  // ===== PITA ATAS/BAWAH + TANDA AIR DRAF di semua halaman =====
+  // ===== PITA, KAKI + TANDA AIR DRAF di semua halaman =====
+  pitaAtas(doc);
+  kakiSurat(doc, kop);
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
-    doc.setFillColor(19, 70, 122);
-    doc.rect(0, 0, 210, 8, "F");
-    doc.setFillColor(47, 128, 237);
-    doc.rect(0, 8, 210, 3.5, "F");
-    doc.setFillColor(19, 70, 122);
-    doc.rect(0, 287, 210, 10, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.text(`${companyName}  •  ${companyEmail}  •  ${companyAddress}`, 14, 292.5);
-    doc.text(`Halaman ${i} dari ${n}`, 196, 292.5, { align: "right" });
     if (draf) {
       // PO belum terbit: jangan dikirim ke supplier sebagai PO resmi.
       doc.saveGraphicsState();

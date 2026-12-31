@@ -20,8 +20,7 @@ export function DownloadDeliveryOrderButton({ payload }: { payload: DeliveryOrde
         siapkanTab();
         try {
           setLoading(true);
-          // PDF generation is sync but wrap to allow loading UX.
-          await Promise.resolve().then(() => generateDeliveryOrderPDF(payload));
+          await generateDeliveryOrderPDF(payload);
         } catch (error) {
           batalkanTab();
           throw error;

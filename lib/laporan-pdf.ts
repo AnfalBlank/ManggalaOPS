@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
 import type { Kop } from "@/lib/dokumen-pdf";
+import { kakiSurat, kopSurat, muatLogo, pitaAtas } from "@/lib/pdf-kop";
 
 export type BarisLaporan = Record<string, string | number | null | undefined>;
 
@@ -33,42 +34,31 @@ function sel(nilai: unknown, uang: boolean) {
 }
 
 // Laporan tabel generik: kop perusahaan, judul, periode & filter yang dipakai, ringkasan, tabel, nomor halaman.
-export function unduhLaporanPdf(o: OpsiLaporanPdf) {
+export async function unduhLaporanPdf(o: OpsiLaporanPdf) {
+  const logo = await muatLogo();
   const kolom = o.rows.length ? Object.keys(o.rows[0]) : [];
   const lebar = kolom.length > 5;
   const doc = new jsPDF(lebar ? "l" : "p", "mm", "a4");
   const W = doc.internal.pageSize.getWidth();
-  const H = doc.internal.pageSize.getHeight();
   const kanan = W - 14;
-  const namaPt = o.kop?.companyName || "PT. Manggala Utama Indonesia";
 
-  // Kop
-  doc.setFillColor(14, 77, 146);
-  doc.rect(0, 0, W, 4, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
-  doc.setTextColor(20, 41, 68);
-  doc.text(namaPt, 14, 16);
+  // Kop seragam (lib/pdf-kop.ts)
+  const awal = kopSurat(doc, o.kop ?? {}, logo);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(100);
-  const alamat = [o.kop?.companyAddress, [o.kop?.companyPhone, o.kop?.companyEmail].filter(Boolean).join(" • ")].filter(Boolean) as string[];
-  alamat.forEach((a, i) => doc.text(a, 14, 21 + i * 4.2));
   doc.setFontSize(8);
-  doc.text(`Dibuat ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short" }).format(new Date())}`, kanan, 16, { align: "right" });
-  doc.setDrawColor(215, 221, 228);
-  doc.line(14, 30, kanan, 30);
+  doc.setTextColor(100);
+  doc.text(`Dibuat ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short" }).format(new Date())}`, kanan, awal, { align: "right" });
 
   // Judul, periode, filter
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
   doc.setTextColor(20, 41, 68);
-  doc.text(o.judul, 14, 39);
+  doc.text(o.judul, 14, awal);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(60);
-  doc.text(`Periode: ${o.periode}`, 14, 45);
-  let y = 45;
+  doc.text(`Periode: ${o.periode}`, 14, awal + 6);
+  let y = awal + 6;
   const filter = (o.filter ?? []).filter(Boolean);
   const teksFilter = doc.splitTextToSize(`Filter: ${filter.length ? filter.join("  •  ") : "tanpa filter (semua data)"}`, kanan - 14);
   doc.text(teksFilter, 14, y + 5);
@@ -139,7 +129,7 @@ export function unduhLaporanPdf(o: OpsiLaporanPdf) {
     };
     autoTable(doc, {
       startY: y + 5,
-      margin: { left: 14, right: 14, bottom: 16 },
+      margin: { left: 14, right: 14, top: 18, bottom: 16 },
       theme: "grid",
       rowPageBreak: "avoid",
       head: [kolom],
@@ -161,16 +151,8 @@ export function unduhLaporanPdf(o: OpsiLaporanPdf) {
       },
     });
   }
-  // Nomor halaman
-  const total = doc.getNumberOfPages();
-  for (let i = 1; i <= total; i++) {
-    doc.setPage(i);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.setTextColor(120);
-    doc.text(`${namaPt} • ${o.judul}`, 14, H - 8);
-    doc.text(`Halaman ${i} dari ${total}`, kanan, H - 8, { align: "right" });
-  }
+  pitaAtas(doc);
+  kakiSurat(doc, o.kop ?? {});
 
   doc.save(o.namaFile.endsWith(".pdf") ? o.namaFile : `${o.namaFile}.pdf`);
 }
