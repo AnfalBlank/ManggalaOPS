@@ -50,6 +50,7 @@ type InvoiceRow = {
   closingNote: string | null;
   signatoryName: string | null;
   signatoryTitle: string | null;
+  signatoryUserId?: number | null;
   subtotal?: number;
   tax: number;
   total?: number;
@@ -71,6 +72,7 @@ async function send(url: string, method: string, body?: Record<string, unknown>)
 }
 
 type PoTerbuka = { id: number; poNumber: string; clientId: number };
+type PenandaTangan = { id: number; name: string; jobTitle: string | null; role: string; adaTtd: boolean };
 
 function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { clients: ClientOption[]; invoice?: InvoiceRow; poTerbuka?: PoTerbuka[]; onSelesai: () => void }) {
   const router = useRouter();
@@ -90,6 +92,28 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
   const [closingNote, setClosingNote] = useState(invoice?.closingNote ?? "Demikian tagihan ini kami sampaikan. Atas perhatian dan kerjasamanya kami ucapkan terima kasih.");
   const [signatoryName, setSignatoryName] = useState(invoice?.signatoryName ?? "Adiatma Pasau");
   const [signatoryTitle, setSignatoryTitle] = useState(invoice?.signatoryTitle ?? "Manager Marketing");
+  // Penanda tangan dipilih dari daftar user (jabatan & TTD diambil dari profil masing-masing).
+  const [signatoryUserId, setSignatoryUserId] = useState(invoice?.signatoryUserId ? String(invoice.signatoryUserId) : "");
+  const [penanda, setPenanda] = useState<PenandaTangan[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let aktif = true;
+    fetch("/api/penanda-tangan")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: PenandaTangan[]) => { if (aktif) setPenanda(Array.isArray(data) ? data : []); })
+      .catch(() => { if (aktif) setPenanda([]); });
+    return () => { aktif = false; };
+  }, [open]);
+  // Tagihan lama (belum punya user id): cocokkan dari nama yang tersimpan / nama bawaan Setelan.
+  const idPenanda = signatoryUserId || String(penanda?.find((p) => p.name.trim().toLowerCase() === signatoryName.trim().toLowerCase())?.id ?? "");
+  const penandaTerpilih = penanda?.find((p) => String(p.id) === idPenanda) ?? null;
+  const pilihPenanda = (id: string | null) => {
+    const p = penanda?.find((x) => String(x.id) === id);
+    if (!p) return;
+    setSignatoryUserId(String(p.id));
+    setSignatoryName(p.name);
+    setSignatoryTitle(p.jobTitle || signatoryTitle);
+  };
   const [taxPercent, setTaxPercent] = useState(invoice && invoice.subtotal ? String(Number(((invoice.tax / invoice.subtotal) * 100).toFixed(2))) : "11");
   const [defaultTaxPercent, setDefaultTaxPercent] = useState(11);
   // Tagihan baru: jatuh tempo = tanggal terbit + hari jatuh tempo dari Setelan, ikut geser kalau tanggal terbit diganti.
@@ -232,8 +256,35 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
             <div className="grid gap-4 md:grid-cols-2">
               <div className="grid gap-2 md:col-span-2"><Label>Syarat pembayaran</Label><Textarea rows={4} value={terms} onChange={(e) => setTerms(e.target.value)} /></div>
               <div className="grid gap-2 md:col-span-2"><Label>Kalimat penutup</Label><Textarea rows={3} value={closingNote} onChange={(e) => setClosingNote(e.target.value)} /></div>
-              <div className="grid gap-2"><Label>Nama penanda tangan</Label><Input value={signatoryName} onChange={(e) => setSignatoryName(e.target.value)} /></div>
-              <div className="grid gap-2"><Label>Jabatan penanda tangan</Label><Input value={signatoryTitle} onChange={(e) => setSignatoryTitle(e.target.value)} /></div>
+              {penanda && penanda.length > 0 ? (
+                <div className="grid gap-2 md:col-span-2">
+                  <Label>Penanda tangan</Label>
+                  <Select value={idPenanda} onValueChange={pilihPenanda}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Pilih orang">{penandaTerpilih ? `${penandaTerpilih.name}${penandaTerpilih.jobTitle ? ` · ${penandaTerpilih.jobTitle}` : ""}` : signatoryName || "Pilih orang"}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {penanda.map((p) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          {p.name}{p.jobTitle ? ` · ${p.jobTitle}` : " · jabatan belum diisi"}{p.adaTtd ? "" : " · belum ada TTD"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {penandaTerpilih ? (
+                    <p className="text-xs text-muted-foreground">
+                      Jabatan di PDF: <span className="font-medium text-foreground">{penandaTerpilih.jobTitle || signatoryTitle || "-"}</span>
+                      {" · "}
+                      {penandaTerpilih.adaTtd ? <span className="text-emerald-700">tanda tangan ikut tercetak</span> : <span className="text-amber-700">belum upload tanda tangan (isi di menu Profil saya)</span>}
+                    </p>
+                  ) : <p className="text-xs text-amber-700">{signatoryName ? `"${signatoryName}" belum terdaftar sebagai user. ` : ""}Pilih orang yang menandatangani supaya jabatan & tanda tangannya ikut tercetak.</p>}
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-2"><Label>Nama penanda tangan</Label><Input value={signatoryName} onChange={(e) => setSignatoryName(e.target.value)} placeholder={penanda === null ? "Memuat daftar…" : ""} /></div>
+                  <div className="grid gap-2"><Label>Jabatan penanda tangan</Label><Input value={signatoryTitle} onChange={(e) => setSignatoryTitle(e.target.value)} /></div>
+                </>
+              )}
             </div>
             </div>
           </details>
@@ -258,6 +309,7 @@ function InvoiceDialogForm({ clients, invoice, poTerbuka = [], onSelesai }: { cl
                 closingNote,
                 signatoryName,
                 signatoryTitle,
+                signatoryUserId: idPenanda ? Number(idPenanda) : null,
                 taxPercent: normalizedTaxPercent,
                 items: computedItems.map((item) => ({ description: item.description, qty: Number(item.qty || 0), unit: item.unit, unitPrice: item.unitPrice, amount: item.amount })),
               });

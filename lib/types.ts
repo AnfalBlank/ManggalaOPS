@@ -111,6 +111,7 @@ export type InvoiceListItem = {
   closingNote: string | null;
   signatoryName: string | null;
   signatoryTitle: string | null;
+  signatoryUserId: number | null;
   subtotal: number;
   tax: number;
   total: number;

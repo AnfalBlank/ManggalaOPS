@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
@@ -69,13 +69,17 @@ export async function logoutSession() {
 
 // Dibungkus cache(): layout, halaman, dan komponen dalam satu kali buka halaman cukup sekali tanya database.
 // Sesi + user diambil dalam satu query (join), bukan dua query berurutan.
+// Kolom user tanpa gambar TTD (data URL bisa puluhan KB) supaya tiap request tetap ringan.
+const { signatureImage: _ttd, ...kolomUserRingan } = getTableColumns(users);
+void _ttd;
+
 export const getCurrentUser = cache(async () => {
   const cookieStore = await cookies();
   const sessionId = cookieStore.get(SESSION_COOKIE)?.value;
   if (!sessionId) return null;
 
   const [baris] = await db
-    .select({ user: users, expiresAt: sessions.expiresAt })
+    .select({ user: kolomUserRingan, expiresAt: sessions.expiresAt })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(eq(sessions.id, sessionId))

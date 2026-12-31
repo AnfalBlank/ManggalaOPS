@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { penandaTanganDari } from "@/lib/penanda-tangan";
 import { clientPos, invoiceItems, invoices } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
     const tanggal = body.date ? new Date(body.date) : new Date();
     ensure(!Number.isNaN(tanggal.getTime()), "Tanggal tagihan tidak valid");
     ensure(!dueDate || dueDate.getTime() >= tanggal.getTime(), "Jatuh tempo tidak boleh sebelum tanggal terbit");
+    const penanda = await penandaTanganDari(body);
     const { invoiceId, nomor } = await db.transaction(async (tx) => {
       const nomor = await ambilNomor(tx, "INV", tanggal);
       const inserted = await tx.insert(invoices).values({
@@ -90,8 +92,7 @@ export async function POST(request: NextRequest) {
         introduction: nullableTrim(body.introduction, 2000),
         terms: nullableTrim(body.terms, 5000),
         closingNote: nullableTrim(body.closingNote, 2000),
-        signatoryName: nullableTrim(body.signatoryName, 200),
-        signatoryTitle: nullableTrim(body.signatoryTitle, 200),
+        ...penanda,
         subtotal,
         tax,
         total,

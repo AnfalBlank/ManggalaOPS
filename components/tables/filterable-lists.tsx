@@ -33,6 +33,7 @@ import { isWithinPeriod, type FilterPeriod } from "@/lib/view-filters";
 import { MenuAksi } from "@/components/ui/menu-aksi";
 import { PenagihanBadge } from "@/components/invoices/penagihan-badge";
 import { PenagihanDialog } from "@/components/invoices/penagihan-dialog";
+import { urlTtdUser } from "@/lib/ttd-user";
 
 type ClientOption = { id: number; name: string };
 type InvoiceOption = { id: number; code: string };
@@ -301,7 +302,7 @@ export function FilterableInvoicesTable({
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
-                    <DownloadInvoiceLetterButton payload={{ id: invoice.code, client: invoice.clientName, project: namaProyek(invoice.projectName), date: invoice.date ? new Date(invoice.date) : new Date(), dueDate: invoice.dueDate ? new Date(invoice.dueDate) : null, companyName: settings.companyName, companyEmail: settings.companyEmail, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, paymentMethod: invoice.paymentMethod, attachment: invoice.attachment, subject: invoice.subject, recipientName: invoice.recipientName, recipientCompany: invoice.recipientCompany, recipientAddress: invoice.recipientAddress, introduction: invoice.introduction, terms: invoice.terms, closingNote: invoice.closingNote, signatoryName: invoice.signatoryName || settings.defaultSignatoryName, signatoryTitle: invoice.signatoryTitle || settings.defaultSignatoryTitle, signatureImageUrl: settings.signatureImageUrl, stampImageUrl: settings.stampImageUrl, items: invoice.items, subtotal: invoice.subtotal, ppn: invoice.tax, total: invoice.total, amountPaid: invoice.amountPaid, outstandingAmount: invoice.outstandingAmount, status: invoice.status, clientPoNumber: invoice.clientPoNumber ?? null }} />
+                    <DownloadInvoiceLetterButton payload={{ id: invoice.code, client: invoice.clientName, project: namaProyek(invoice.projectName), date: invoice.date ? new Date(invoice.date) : new Date(), dueDate: invoice.dueDate ? new Date(invoice.dueDate) : null, companyName: settings.companyName, companyEmail: settings.companyEmail, companyPhone: settings.companyPhone, companyAddress: settings.companyAddress, paymentMethod: invoice.paymentMethod, attachment: invoice.attachment, subject: invoice.subject, recipientName: invoice.recipientName, recipientCompany: invoice.recipientCompany, recipientAddress: invoice.recipientAddress, introduction: invoice.introduction, terms: invoice.terms, closingNote: invoice.closingNote, signatoryName: invoice.signatoryName || settings.defaultSignatoryName, signatoryTitle: invoice.signatoryTitle || settings.defaultSignatoryTitle, signatureImageUrl: invoice.signatoryUserId ? urlTtdUser(invoice.signatoryUserId) : settings.signatureImageUrl, stampImageUrl: settings.stampImageUrl, items: invoice.items, subtotal: invoice.subtotal, ppn: invoice.tax, total: invoice.total, amountPaid: invoice.amountPaid, outstandingAmount: invoice.outstandingAmount, status: invoice.status, clientPoNumber: invoice.clientPoNumber ?? null }} />
                     <MenuAksi>
                     {invoice.status !== "Paid" ? <PenagihanDialog invoiceId={invoice.id} nomor={invoice.code} /> : null}
                     <GenerateDeliveryFromInvoiceButton invoiceId={invoice.id} />

@@ -14,6 +14,9 @@ export const users = sqliteTable('users', {
   passwordHash: text('password_hash').notNull(),
   role: text('role').notNull(),
   avatarUrl: text('avatar_url'),
+  jobTitle: text('job_title'),
+  // Gambar TTD sebagai data URL (diperkecil di browser) supaya tidak bergantung ke disk server.
+  signatureImage: text('signature_image'),
   createdAt: integer('created_at', { mode: 'timestamp' }),
 });
 
@@ -197,6 +200,7 @@ export const invoices = sqliteTable('invoices', {
   closingNote: text('closing_note'),
   signatoryName: text('signatory_name'),
   signatoryTitle: text('signatory_title'),
+  signatoryUserId: integer('signatory_user_id').references(() => users.id),
   subtotal: real('subtotal'),
   tax: real('tax_ppn'),
   total: real('total'),
