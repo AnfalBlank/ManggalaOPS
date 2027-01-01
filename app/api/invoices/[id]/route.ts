@@ -11,6 +11,7 @@ import { deleteInvoiceJournal, upsertInvoiceJournal } from "@/lib/business";
 import { getInvoices } from "@/lib/data";
 import { parseMoneyInput } from "@/lib/money";
 import { computeOutputTax, normalizeTaxPercent } from "@/lib/output-tax";
+import { pastikanPeriodeTerbuka } from "@/lib/periode-kunci";
 import { ensureInvoiceCanBeDeleted, ensureInvoiceCanBeUpdated } from "@/lib/validators";
 import { cekTotalTagihanPo } from "@/lib/cegah-dobel";
 
@@ -41,6 +42,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     ensure(!dueDate || !Number.isNaN(dueDate.getTime()), "Tanggal jatuh tempo tidak valid");
     ensure(!dueDate || dueDate.getTime() >= tanggal.getTime(), "Jatuh tempo tidak boleh sebelum tanggal terbit");
     const penanda = await penandaTanganDari(body);
+    // Bulan yang sudah ditutup: yang memengaruhi jurnal (tanggal & nilai) tidak boleh berubah; data surat lain tetap bisa.
+    const ubahJurnal = tanggal.getTime() !== lama.date.getTime() || Math.abs(total - (lama.total ?? 0)) > 0.5 || Math.abs(subtotal - (lama.subtotal ?? 0)) > 0.5;
+    if (ubahJurnal) await pastikanPeriodeTerbuka(lama.date, tanggal);
 
     await db.transaction(async (tx) => {
       await tx
@@ -93,6 +97,8 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params;
     const invoiceId = ensurePositiveInt(id, "invoice id");
     await ensureInvoiceCanBeDeleted(invoiceId);
+    const lama = await db.query.invoices.findFirst({ where: eq(invoices.id, invoiceId) });
+    if (lama) await pastikanPeriodeTerbuka(lama.date);
     await db.transaction(async (tx) => {
       await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
       await tx.delete(invoices).where(eq(invoices.id, invoiceId));

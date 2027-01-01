@@ -1,5 +1,6 @@
 "use client";
 
+import { hariIniLokal, keTanggalLokal } from "@/lib/tanggal-lokal";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
@@ -86,6 +87,7 @@ export function PaymentRowActions({ row, clients, invoices, paymentAccounts = []
   const [paymentMethod, setPaymentMethod] = useState(row.paymentMethod ?? "");
   const [paymentAccountCode, setPaymentAccountCode] = useState(row.paymentAccountCode ?? paymentAccounts[0]?.code ?? "1002");
   const [referenceCode, setReferenceCode] = useState(row.referenceCode ?? "");
+  const [tanggal, setTanggal] = useState(row.date ? keTanggalLokal(row.date) : "");
   const ttd = usePenandaTangan(open, { userId: row.signatoryUserId, name: row.signatoryName, title: row.signatoryTitle });
   const [menyimpan, setMenyimpan] = useState(false);
   const filteredInvoices = invoices.filter((invoice) => !clientId || String(invoice.clientId ?? "") === clientId);
@@ -117,6 +119,7 @@ export function PaymentRowActions({ row, clients, invoices, paymentAccounts = []
             <div className="grid gap-2"><Label>Klien</Label><Select value={clientId} onValueChange={(value) => { setClientId(value ?? ""); setInvoiceId(""); }}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih klien">{clients.find((client) => String(client.id) === clientId)?.name}</SelectValue></SelectTrigger><SelectContent>{clients.map((client) => <SelectItem key={client.id} value={String(client.id)}>{client.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-2"><Label>Tagihan</Label><Select value={invoiceId} onValueChange={(value) => setInvoiceId(value ?? "")}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih tagihan">{filteredInvoices.find((invoice) => String(invoice.id) === invoiceId)?.code}</SelectValue></SelectTrigger><SelectContent>{filteredInvoices.map((invoice) => <SelectItem key={invoice.id} value={String(invoice.id)}>{invoice.code}{invoice.clientName ? ` — ${invoice.clientName}` : ""}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-2"><Label>Nominal</Label><MoneyInput value={amount} onChange={setAmount} placeholder="10.000.000" /></div>
+            <div className="grid gap-2"><Label>Tanggal uang masuk</Label><Input type="date" value={tanggal} max={hariIniLokal()} onChange={(event) => setTanggal(event.target.value)} /></div>
             <div className="grid gap-2"><Label>Masuk ke akun</Label><Select value={paymentAccountCode} onValueChange={(value) => setPaymentAccountCode(value ?? "1002")}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih akun penerimaan">{(value: string) => { const akun = paymentAccounts.find((account) => account.code === value); return akun ? `${akun.code} - ${akun.name}` : value; }}</SelectValue></SelectTrigger><SelectContent>{paymentAccounts.map((account) => <SelectItem key={account.code} value={account.code}>{account.code} - {account.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-2"><Label>Cara bayar</Label><Input value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} /></div>
             <div className="grid gap-2"><Label>No. referensi (opsional)</Label><Input value={referenceCode} onChange={(event) => setReferenceCode(event.target.value)} /></div>
@@ -129,7 +132,7 @@ export function PaymentRowActions({ row, clients, invoices, paymentAccounts = []
               if (!(await tanyaSimpan("Simpan perubahan pembayaran?", "Jurnal pembayaran ikut diperbarui."))) return;
               setMenyimpan(true);
               try {
-                await requestJson(`/api/payments/${row.id}`, "PATCH", { clientId, invoiceId, amount, paymentMethod, paymentAccountCode, referenceCode, ...ttd.nilaiKirim });
+                await requestJson(`/api/payments/${row.id}`, "PATCH", { clientId, invoiceId, amount, date: tanggal && (!row.date || tanggal !== keTanggalLokal(row.date)) ? tanggal : undefined, paymentMethod, paymentAccountCode, referenceCode, ...ttd.nilaiKirim });
                 toast.success("Pembayaran diperbarui");
                 setOpen(false);
                 router.refresh();

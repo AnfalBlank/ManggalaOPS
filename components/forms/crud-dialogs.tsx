@@ -23,6 +23,7 @@ import { KolomPenandaTangan, usePenandaTangan } from "@/components/forms/pilih-p
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/money";
 import { labelStatus } from "@/lib/label-status";
+import { hariIniLokal } from "@/lib/tanggal-lokal";
 
 type ClientOption = {
   id: number;
@@ -160,17 +161,28 @@ export function CreateLeadDialog({ clients }: LeadDialogProps) {
   );
 }
 
-export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }: PaymentDialogProps) {
+export type BawaanPembayaran = { amount?: number; date?: string; paymentAccountCode?: string; referenceCode?: string };
+
+export function RecordPaymentDialog({
+  clients,
+  invoices,
+  paymentAccounts = [],
+  bawaan,
+  tombol,
+  onTersimpan,
+}: PaymentDialogProps & { bawaan?: BawaanPembayaran; tombol?: React.ReactElement; onTersimpan?: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // Tanggal uang masuk ke rekening (lihat mutasi), bukan tanggal dicatat.
+  const [tanggal, setTanggal] = useState(bawaan?.date ?? hariIniLokal());
   const { loading, kirim } = useKirimSekali();
   const [clientId, setClientId] = useState("");
   const [invoiceId, setInvoiceId] = useState("");
   const [isPartial, setIsPartial] = useState(false);
   const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Bank Transfer");
-  const [paymentAccountCode, setPaymentAccountCode] = useState(paymentAccounts[0]?.code ?? "1002");
-  const [referenceCode, setReferenceCode] = useState("");
+  const [paymentAccountCode, setPaymentAccountCode] = useState(bawaan?.paymentAccountCode ?? paymentAccounts[0]?.code ?? "1002");
+  const [referenceCode, setReferenceCode] = useState(bawaan?.referenceCode ?? "");
   // Penanda tangan kwitansi (penerima uang) dipilih dari daftar user.
   const ttd = usePenandaTangan(open);
 
@@ -193,7 +205,11 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
     const inv = filteredInvoices.find((i) => String(i.id) === safeId);
     // Pilih tagihan dulu tanpa pilih klien? Klien diisi otomatis dari tagihannya.
     if (inv?.clientId && !clientId) setClientId(String(inv.clientId));
-    if (inv?.outstanding) {
+    if (bawaan?.amount && inv?.outstanding && bawaan.amount < inv.outstanding) {
+      // Dari mutasi rekening: nominalnya sudah pasti; kalau kurang dari sisa berarti bayar sebagian.
+      setIsPartial(true);
+      setAmount(String(bawaan.amount));
+    } else if (inv?.outstanding) {
       setAmount(String(inv.outstanding));
     } else {
       setAmount("");
@@ -218,12 +234,13 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
     setInvoiceId("");
     setIsPartial(false);
     setAmount("");
-    setReferenceCode("");
+    setReferenceCode(bawaan?.referenceCode ?? "");
     setPaymentMethod("Bank Transfer");
-    setPaymentAccountCode(paymentAccounts[0]?.code ?? "1002");
+    setPaymentAccountCode(bawaan?.paymentAccountCode ?? paymentAccounts[0]?.code ?? "1002");
+    setTanggal(bawaan?.date ?? hariIniLokal());
   };
 
-  const canSubmit = clientId && invoiceId && parsedAmount > 0 &&
+  const canSubmit = clientId && invoiceId && parsedAmount > 0 && Boolean(tanggal) &&
     (isPartial ? parsedAmount < maxAmount : parsedAmount === maxAmount || parsedAmount <= maxAmount);
 
   const handleSubmit = () => kirim(async () => {
@@ -237,6 +254,7 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
         clientId,
         invoiceId,
         amount,
+        date: tanggal,
         paymentMethod,
         paymentAccountCode,
         referenceCode,
@@ -245,6 +263,7 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
       toast.success("Pembayaran dicatat");
       setOpen(false);
       reset();
+      onTersimpan?.();
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal nyatet pembayaran");
@@ -253,7 +272,7 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
 
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-      <DialogTrigger render={<Button className="bg-primary hover:bg-primary/90 text-white rounded-lg px-4 gap-2 shadow-sm"><Plus className="size-4" /> Catat pembayaran</Button>} />
+      <DialogTrigger render={tombol ?? <Button className="bg-primary hover:bg-primary/90 text-white rounded-lg px-4 gap-2 shadow-sm"><Plus className="size-4" /> Catat pembayaran</Button>} />
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Catat pembayaran masuk</DialogTitle>
@@ -354,6 +373,12 @@ export function RecordPaymentDialog({ clients, invoices, paymentAccounts = [] }:
                 Bayar sebagian harus kurang dari sisa ({formatRupiah(maxAmount)}). Hapus centangnya kalau bayar lunas.
               </p>
             ) : null}
+          </div>
+
+          <div className="grid gap-2">
+            <Label>Tanggal uang masuk</Label>
+            <Input type="date" value={tanggal} max={hariIniLokal()} onChange={(e) => setTanggal(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Samakan dengan tanggal di mutasi rekening, supaya pembukuan per bulan cocok.</p>
           </div>
 
           {/* Payment account */}

@@ -42,7 +42,7 @@ export async function getDashboardChartData() {
         total: sql<number>`coalesce(sum(${expenses.amount}), 0)`.as("total"),
       })
       .from(expenses)
-      .where(sql`${expenses.date} >= ${startTs} AND ${expenses.date} < ${endTs}`)
+      .where(sql`${expenses.date} >= ${startTs} AND ${expenses.date} < ${endTs} AND coalesce(${expenses.status}, 'Approved') = 'Approved'`)
       .groupBy(sql`month`),
   ]);
 

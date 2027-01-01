@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+/** Pindah tab dari komponen lain di halaman: window.dispatchEvent(new CustomEvent(EVENT_PILIH_TAB, { detail: "rekonsiliasi" })). */
+export const EVENT_PILIH_TAB = "pilih-tab-akuntansi";
 
 type Tab = { kode: string; label: string; isi: ReactNode };
 
@@ -15,6 +18,20 @@ export function TabAkuntansi({ tabs, awal }: { tabs: Tab[]; awal?: string }) {
     else url.searchParams.set("tab", kode);
     window.history.replaceState(null, "", url);
   };
+
+  useEffect(() => {
+    const dengar = (e: Event) => {
+      const kode = (e as CustomEvent<string>).detail;
+      if (!tabs.some((t) => t.kode === kode)) return;
+      setAktif(kode);
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", kode);
+      window.history.replaceState(null, "", url);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener(EVENT_PILIH_TAB, dengar);
+    return () => window.removeEventListener(EVENT_PILIH_TAB, dengar);
+  }, [tabs]);
 
   return (
     <div className="grid gap-5">

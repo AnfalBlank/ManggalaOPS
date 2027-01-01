@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { LABEL_JABATAN } from "@/lib/label-status";
 import { KotakCari } from "@/components/layout/kotak-cari";
 import { NotificationsMenu } from "@/components/layout/notifications-menu";
+import { PanduanModul } from "@/components/layout/panduan-modul";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
@@ -25,6 +26,7 @@ export function Topbar({ user }: { user?: { name: string; email: string; role: s
 
       <div className="ml-auto flex items-center gap-2 md:gap-3">
         <span className="hidden text-sm text-muted-foreground xl:inline">{hariIni}</span>
+        <PanduanModul />
         <NotificationsMenu />
         {user ? (
           <div className="hidden text-right md:block">

@@ -13,6 +13,7 @@ import {
 } from "@/db/schema";
 import { getAccountMapping } from "@/lib/account-mapping";
 import { ambilNomor, nomorDokumen } from "@/lib/nomor-dokumen";
+import { hapusJurnal, simpanJurnal } from "@/lib/jurnal";
 
 const VAT_OUTPUT_ACCOUNT_CODE = "2101";
 
@@ -171,84 +172,34 @@ export async function createInvoiceFromQuotation(quotationId: number) {
 }
 
 export async function upsertPaymentJournal(paymentId: number) {
-  const payment = await db.query.payments.findFirst({
-    where: eq(payments.id, paymentId),
-  });
-
-  if (!payment) {
-    throw new Error("Payment tidak ditemukan");
-  }
-
+  const payment = await db.query.payments.findFirst({ where: eq(payments.id, paymentId) });
+  if (!payment) throw new Error("Payment tidak ditemukan");
   const mapping = await getAccountMapping();
-  const existingJournal = await db.query.journals.findFirst({
-    where: eq(journals.referenceId, `payment:${paymentId}`),
+  const journalId = await simpanJurnal({
+    referenceId: `payment:${paymentId}`,
+    date: payment.date,
+    description: `Payment received for invoice #${payment.invoiceId}`,
+    baris: [
+      { accountCode: payment.paymentAccountCode || mapping.bankMandiri, debit: payment.amount, credit: 0 },
+      { accountCode: mapping.receivable, debit: 0, credit: payment.amount },
+    ],
   });
-
-  let journalId = existingJournal?.id;
-
-  if (!journalId) {
-    const insertedJournal = await db
-      .insert(journals)
-      .values({
-        date: payment.date,
-        description: `Payment received for invoice #${payment.invoiceId}`,
-        referenceId: `payment:${paymentId}`,
-      })
-      .returning({ id: journals.id });
-
-    journalId = insertedJournal[0]?.id;
-  }
-
-  if (!journalId) {
-    throw new Error("Gagal membuat jurnal payment");
-  }
-
-  await db.delete(journalEntries).where(eq(journalEntries.journalId, journalId));
-  await db.insert(journalEntries).values([
-    {
-      journalId,
-      accountCode: payment.paymentAccountCode || mapping.bankMandiri,
-      debit: payment.amount,
-      credit: 0,
-    },
-    {
-      journalId,
-      accountCode: mapping.receivable,
-      debit: 0,
-      credit: payment.amount,
-    },
-  ]);
-
-  return { journalId, created: !existingJournal };
+  return { journalId };
 }
 
 export async function deletePaymentJournal(paymentId: number) {
-  const journal = await db.query.journals.findFirst({
-    where: eq(journals.referenceId, `payment:${paymentId}`),
-  });
-
-  if (!journal) return;
-
-  await db.delete(journalEntries).where(eq(journalEntries.journalId, journal.id));
-  await db.delete(journals).where(eq(journals.id, journal.id));
+  await hapusJurnal(`payment:${paymentId}`);
 }
 
 export async function deleteInvoiceJournal(invoiceId: number) {
-  const journal = await db.query.journals.findFirst({
-    where: eq(journals.referenceId, `invoice:${invoiceId}`),
-  });
-
-  if (!journal) return;
-
-  await db.delete(journalEntries).where(eq(journalEntries.journalId, journal.id));
-  await db.delete(journals).where(eq(journals.id, journal.id));
+  await hapusJurnal(`invoice:${invoiceId}`);
 }
 
 export async function getFinanceSummary() {
   const mapping = await getAccountMapping();
   const [incomeRows, expenseRows, balanceRows] = await Promise.all([
     db.select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)`.as("total") }).from(payments),
-    db.select({ total: sql<number>`coalesce(sum(amount), 0)`.as("total") }).from(sql`expenses`),
+    db.select({ total: sql<number>`coalesce(sum(amount), 0)`.as("total") }).from(sql`expenses`).where(sql`coalesce(status, 'Approved') = 'Approved'`),
     db.select({ accountCode: journalEntries.accountCode, balance: sql<number>`coalesce(sum(${journalEntries.debit}) - sum(${journalEntries.credit}), 0)`.as("balance") }).from(journalEntries).where(inArray(journalEntries.accountCode, [mapping.cash, mapping.bankMandiri, mapping.bankBca, mapping.receivable, mapping.fixedAsset, mapping.liability, mapping.equity])).groupBy(journalEntries.accountCode),
   ]);
 

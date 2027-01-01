@@ -16,6 +16,20 @@ import { getAccountMapping } from "@/lib/account-mapping";
 import { getExpenses, getInvoices } from "@/lib/data";
 import { getOpeningBalance } from "@/lib/opening-balance";
 import { pesanError } from "@/lib/pesan-error";
+import { PanelArusKas } from "@/components/accounting/panel-arus-kas";
+import { PanelRekonsiliasi } from "@/components/accounting/panel-rekonsiliasi";
+import { PanelTutupBuku } from "@/components/accounting/panel-tutup-buku";
+import { DaftarTransaksiKas } from "@/components/accounting/daftar-transaksi-kas";
+import { getFinanceOverviewData } from "@/lib/admin-data";
+import { hitungArusKas, periodeSekarang } from "@/lib/arus-kas";
+import { daftarAkunKasBank, semuaAkun } from "@/lib/kas-bank";
+import { getClientOptions, getInvoiceOptions, getPaymentAccountOptions } from "@/lib/options";
+import { batasTutupBuku, daftarPeriodeTertutup, geserPeriode, labelPeriode } from "@/lib/periode-kunci";
+import { migrasiPembukuanSiap } from "@/lib/rekonsiliasi";
+import { getCurrentUser } from "@/lib/session-auth";
+import { daftarTransaksiKas } from "@/lib/transaksi-kas";
+import { riwayatTutupBuku } from "@/lib/tutup-buku";
+import { keTanggalLokal } from "@/lib/tanggal-lokal";
 
 export default async function AccountingPage({ searchParams }: { searchParams?: Promise<{ q?: string; period?: string; type?: string; tab?: string }> }) {
   try {
@@ -31,10 +45,34 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
 
     const financialSummary = buildFinancialSummary(data.accounts, mapping);
 
+    // Pembukuan bulanan (0031): rekonsiliasi bank, arus kas, tutup buku.
+    const sekarang = periodeSekarang();
+    const bulanLalu = geserPeriode(sekarang, -1);
+    const siap = await migrasiPembukuanSiap();
+    const [kasBank, akunSemua, clients, invoiceOpsi, akunBayar, keuangan, arus, riwayat, batas, tertutup, user, transaksiKas] = await Promise.all([
+      daftarAkunKasBank(),
+      semuaAkun(),
+      getClientOptions(),
+      getInvoiceOptions(),
+      getPaymentAccountOptions(),
+      getFinanceOverviewData(),
+      hitungArusKas(sekarang, 12),
+      riwayatTutupBuku(),
+      batasTutupBuku(),
+      daftarPeriodeTertutup(),
+      getCurrentUser(),
+      siap ? daftarTransaksiKas(100) : Promise.resolve([]),
+    ]);
+    const pesanMigrasi = siap ? null : (
+      <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        Tabel pembukuan baru belum dibuat di database (migrasi 0031). Rekonsiliasi, transaksi kas lain, dan tutup buku belum bisa disimpan sampai migrasi dijalankan.
+      </p>
+    );
+
     return (
       <PageWrapper>
         <RoleGuard allow={["admin", "finance"]}>
-          <PageHeader title="Akuntansi" description="Saldo awal, laporan keuangan, daftar akun, jurnal, dan laporan pajak." />
+          <PageHeader title="Akuntansi" description="Rekonsiliasi bank, arus kas bulanan, tutup buku, jurnal, laporan keuangan, dan pajak." />
 
           <TabAkuntansi
             awal={params.tab ?? (params.q || params.period || params.type ? "jurnal" : undefined)}
@@ -46,6 +84,44 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
                   <>
                     <ExecutiveFinancialReport />
                     <AccountingFinancialReport summary={financialSummary} periodLabel="sampai hari ini" />
+                  </>
+                ),
+              },
+              {
+                kode: "rekonsiliasi",
+                label: "Rekonsiliasi bank",
+                isi: (
+                  <>
+                    {pesanMigrasi}
+                    <PanelRekonsiliasi
+                      periodeAwal={bulanLalu}
+                      kasBank={kasBank}
+                      semuaAkun={akunSemua}
+                      terkunciSampai={batas}
+                      pembayaran={{ clients, invoices: invoiceOpsi, paymentAccounts: akunBayar }}
+                      pengeluaran={{ paymentAccounts: keuangan.paymentAccounts, projects: keuangan.projects, poKlien: keuangan.poKlien, poSupplier: keuangan.poSupplier, suppliers: keuangan.suppliers }}
+                    />
+                    <DaftarTransaksiKas
+                      data={transaksiKas.map((t) => ({ ...t, date: keTanggalLokal(t.date) }))}
+                      kasBank={kasBank}
+                      semuaAkun={akunSemua}
+                      terkunciSampai={batas}
+                    />
+                  </>
+                ),
+              },
+              { kode: "arus-kas", label: "Arus kas bulanan", isi: <PanelArusKas bulan={arus.bulan} kesehatan={arus.kesehatan} tertutup={[...tertutup]} /> },
+              {
+                kode: "tutup-buku",
+                label: "Tutup buku",
+                isi: (
+                  <>
+                    {pesanMigrasi}
+                    <PanelTutupBuku
+                      periodeAwal={batas ? geserPeriode(batas, 1) : bulanLalu}
+                      admin={user?.role === "admin"}
+                      riwayat={riwayat.map((r) => ({ periode: r.periode, label: labelPeriode(r.periode), ditutupAt: keTanggalLokal(r.ditutupAt), oleh: r.oleh }))}
+                    />
                   </>
                 ),
               },

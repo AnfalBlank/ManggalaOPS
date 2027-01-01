@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+
 import { db } from "@/db";
 import { expenses } from "@/db/schema";
 import { getInvoices, getLeads, getPayments, getProjects, getQuotations } from "@/lib/data";
@@ -42,7 +44,7 @@ export async function getDashboardData(kode: KodePeriode) {
     getLeads(),
     getProjects(),
     getClientPoList(),
-    db.select({ date: expenses.date, amount: expenses.amount }).from(expenses),
+    db.select({ date: expenses.date, amount: expenses.amount }).from(expenses).where(sql`coalesce(${expenses.status}, 'Approved') = 'Approved'`),
   ]);
   const biaya = biayaRows.map((b) => ({ date: b.date ? new Date(b.date).toISOString() : null, amount: Number(b.amount) || 0 }));
 

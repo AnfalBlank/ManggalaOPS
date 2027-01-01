@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import { expenses, journalEntries } from "@/db/schema";
+import { expenses } from "@/db/schema";
 import { ensure, ensurePositiveInt, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
@@ -11,21 +11,11 @@ import { BelanjaDobelError, bacaBarangBelanja, bacaTautanBelanja, cekBelanjaDobe
 import { deleteExpenseJournal, upsertExpenseJournal } from "@/lib/expense-journal";
 import { parseMoneyInput } from "@/lib/money";
 import { getAccountMapping } from "@/lib/account-mapping";
+import { pastikanPeriodeTerbuka } from "@/lib/periode-kunci";
+import { peringatanSaldo } from "@/lib/saldo-akun";
+import { tanggalTransaksiDariForm } from "@/lib/tanggal-lokal";
 
-async function getAccountBalance(accountCode: string) {
-  const rows = await db.select({ balance: sql<number>`coalesce(sum(${journalEntries.debit}) - sum(${journalEntries.credit}), 0)` }).from(journalEntries).where(eq(journalEntries.accountCode, accountCode));
-  return rows[0]?.balance ?? 0;
-}
-
-async function ensureSufficientBalance(accountCode: string, amount: number, expenseId?: number) {
-  const balance = await getAccountBalance(accountCode);
-  const currentExpense = expenseId ? await db.query.expenses.findFirst({ where: eq(expenses.id, expenseId) }) : null;
-  const reimbursed = currentExpense?.paymentAccountCode === accountCode ? currentExpense.amount : 0;
-  const effectiveBalance = balance + reimbursed;
-  if (amount > effectiveBalance) {
-    throw new Error(`Saldo akun pembayaran tidak cukup. Tersedia ${effectiveBalance.toLocaleString("id-ID")}, butuh ${amount.toLocaleString("id-ID")}.`);
-  }
-}
+const sudahKeluar = (status: string | null | undefined) => (status ?? "Approved") === "Approved";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -45,16 +35,30 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     ensure(category.length > 0, "Kategori pengeluaran wajib diisi");
     const description = trimString(body.description, 500);
     ensure(description.length > 0, "Keterangan pengeluaran wajib diisi");
+    const status = trimString(body.status, 50) || "Approved";
+    ensure(["Approved", "Pending", "Rejected"].includes(status), "Status pengeluaran tidak valid");
     const lama = await db.query.expenses.findFirst({ where: eq(expenses.id, expenseId) });
     ensure(lama, "Pengeluaran tidak ditemukan");
     const tautan = await bacaTautanBelanja(body);
     // Pindah PO klien tanpa ngirim daftar barang: daftar barang lama gak berlaku lagi.
     const barang = (await bacaBarangBelanja(body, tautan)) ?? (lama.clientPoId !== tautan.clientPoId ? [] : undefined);
-    const date = body.date ? new Date(body.date) : new Date();
-    ensure(!Number.isNaN(date.getTime()), "Tanggal tidak valid");
-    await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, kecualiId: expenseId, konfirmasi: body.konfirmasiDobel === true });
+    const date = body.date ? tanggalTransaksiDariForm(body.date) : lama.date;
+    ensure(date, "Tanggal tidak valid");
+    await pastikanPeriodeTerbuka(sudahKeluar(lama.status) ? lama.date : null, sudahKeluar(status) ? date : null);
 
-    await ensureSufficientBalance(paymentAccountCode, computedTax.totalAmount, expenseId);
+    const peringatan: string[] = [];
+    try {
+      await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, kecualiId: expenseId, konfirmasi: body.konfirmasiDobel === true });
+    } catch (error) {
+      if (error instanceof BelanjaDobelError) peringatan.push(error.message);
+      else throw error;
+    }
+    if (sudahKeluar(status) && body.konfirmasiDobel !== true) {
+      const dikembalikan = sudahKeluar(lama.status) && lama.paymentAccountCode === paymentAccountCode ? lama.amount : 0;
+      const p = await peringatanSaldo(paymentAccountCode, computedTax.totalAmount, dikembalikan);
+      if (p) peringatan.push(p);
+    }
+    if (peringatan.length > 0) return NextResponse.json({ error: peringatan.join(" "), perluKonfirmasi: true }, { status: 409 });
 
     await db.update(expenses).set({
       date,
@@ -65,7 +69,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       taxPercent,
       taxAmount: computedTax.taxAmount,
       baseAmount: computedTax.baseAmount,
-      status: trimString(body.status, 50) || "Approved",
+      status,
       projectId: tautan.projectId,
       clientPoId: tautan.clientPoId,
       supplierPoId: tautan.supplierPoId,
@@ -76,11 +80,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     await simpanBarangBelanja(expenseId, barang);
 
     await upsertExpenseJournal(expenseId);
-    await audit({ userId: user.id, action: "expense.update", entity: "expense", entityId: expenseId });
+    await audit({ userId: user.id, action: "expense.update", entity: "expense", entityId: expenseId, payload: lama.status !== status ? { statusLama: lama.status, statusBaru: status } : null });
     const data = await db.select().from(expenses).orderBy(desc(expenses.id));
     return NextResponse.json({ ok: true, data });
   } catch (error) {
-    if (error instanceof BelanjaDobelError) return NextResponse.json({ error: error.message, perluKonfirmasi: true }, { status: 409 });
     return toErrorResponse(error, "Gagal menyimpan pengeluaran");
   }
 }
@@ -90,6 +93,9 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     const { user } = await requireRole(["admin", "finance"]);
     const { id } = await params;
     const expenseId = ensurePositiveInt(id, "expense id");
+    const lama = await db.query.expenses.findFirst({ where: eq(expenses.id, expenseId) });
+    ensure(lama, "Pengeluaran tidak ditemukan");
+    if (sudahKeluar(lama.status)) await pastikanPeriodeTerbuka(lama.date);
     await deleteExpenseJournal(expenseId);
     await hapusBarangBelanja(expenseId);
     await db.delete(expenses).where(eq(expenses.id, expenseId));
@@ -97,6 +103,6 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     const data = await db.select().from(expenses).orderBy(desc(expenses.id));
     return NextResponse.json({ ok: true, data });
   } catch (error) {
-    return toErrorResponse(error, "Failed to delete expense");
+    return toErrorResponse(error, "Gagal menghapus pengeluaran");
   }
 }

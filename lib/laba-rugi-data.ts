@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { clientPos, clients, expenses, invoices, payments, projects, quotations, suppliers } from "@/db/schema";
@@ -13,7 +13,7 @@ export async function getDataLaba(): Promise<DataLaba> {
   const [tagihan, bayar, belanja, po, proyek] = await Promise.all([
     db.select({ id: invoices.id, date: invoices.date, clientPoId: invoices.clientPoId, projectId: invoices.projectId, subtotal: invoices.subtotal, total: invoices.total }).from(invoices),
     db.select({ invoiceId: payments.invoiceId, date: payments.date, amount: payments.amount }).from(payments),
-    db.select({ id: expenses.id, date: expenses.date, clientPoId: expenses.clientPoId, projectId: expenses.projectId, base: expenses.baseAmount, amount: expenses.amount }).from(expenses),
+    db.select({ id: expenses.id, date: expenses.date, clientPoId: expenses.clientPoId, projectId: expenses.projectId, base: expenses.baseAmount, amount: expenses.amount }).from(expenses).where(sql`coalesce(${expenses.status}, 'Approved') = 'Approved'`),
     db
       .select({ id: clientPos.id, poNumber: clientPos.poNumber, clientName: clients.name, projectId: clientPos.projectId, value: clientPos.value, qSubtotal: quotations.subtotal, qTax: quotations.tax })
       .from(clientPos)

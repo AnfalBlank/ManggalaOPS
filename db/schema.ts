@@ -500,3 +500,53 @@ export const supplierPoReceipts = sqliteTable('supplier_po_receipts', {
   createdBy: integer('created_by').references(() => users.id),
   createdAt: integer('created_at', { mode: 'timestamp' }),
 });
+
+// Pembukuan (0031) --------------------------------------------------------------------------------------------
+// Transaksi kas di luar tagihan & pengeluaran: biaya admin bank, bunga, transfer antar rekening, setor/tarik modal.
+// jenis: 'masuk' (uang masuk ke account_code), 'keluar' (uang keluar dari account_code), 'transfer' (account_code → lawan).
+export const transaksiKas = sqliteTable('transaksi_kas', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  date: integer('date', { mode: 'timestamp' }).notNull(),
+  jenis: text('jenis').notNull(),
+  accountCode: text('account_code').references(() => accounts.code).notNull(),
+  lawanAccountCode: text('lawan_account_code').references(() => accounts.code).notNull(),
+  amount: real('amount').notNull(),
+  description: text('description').notNull(),
+  referenceCode: text('reference_code'),
+  createdBy: integer('created_by').references(() => users.id),
+  createdAt: integer('created_at', { mode: 'timestamp' }),
+});
+
+// Mutasi rekening koran yang ditempel/diimpor. amount + = uang masuk, - = uang keluar.
+// status: 'baru' (belum dicocokkan), 'cocok' (sudah terhubung ke jurnal), 'abaikan'.
+export const mutasiBank = sqliteTable('mutasi_bank', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  accountCode: text('account_code').references(() => accounts.code).notNull(),
+  date: integer('date', { mode: 'timestamp' }).notNull(),
+  description: text('description').notNull(),
+  amount: real('amount').notNull(),
+  balance: real('balance'),
+  status: text('status').notNull().default('baru'),
+  journalId: integer('journal_id').references(() => journals.id),
+  importKey: text('import_key').notNull().unique(),
+  createdBy: integer('created_by').references(() => users.id),
+  createdAt: integer('created_at', { mode: 'timestamp' }),
+});
+
+// Saldo akhir rekening koran per akun per bulan (periode 'YYYY-MM').
+export const rekonsiliasiBank = sqliteTable('rekonsiliasi_bank', {
+  accountCode: text('account_code').references(() => accounts.code).notNull(),
+  periode: text('periode').notNull(),
+  saldoBank: real('saldo_bank').notNull(),
+  catatan: text('catatan'),
+  updatedBy: integer('updated_by').references(() => users.id),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }),
+}, (t) => [primaryKey({ columns: [t.accountCode, t.periode] })]);
+
+// Bulan yang sudah ditutup. Transaksi bertanggal di bulan ini tidak bisa ditambah/diubah/dihapus.
+export const tutupBuku = sqliteTable('tutup_buku', {
+  periode: text('periode').primaryKey(),
+  ditutupAt: integer('ditutup_at', { mode: 'timestamp' }).notNull(),
+  ditutupOleh: integer('ditutup_oleh').references(() => users.id),
+  ringkasan: text('ringkasan'),
+});

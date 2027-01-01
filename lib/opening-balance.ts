@@ -2,6 +2,8 @@ import { desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
 import { accounts, journalEntries, journals, openingBalances } from "@/db/schema";
+import { ValidationError } from "@/lib/api-helpers";
+import { daftarPeriodeTertutup } from "@/lib/periode-kunci";
 
 const REQUIRED_OPENING_ACCOUNTS = [
   { code: "1001", name: "Kas", type: "Asset", normalBalance: "Debit" },
@@ -56,6 +58,8 @@ export async function saveOpeningBalance(input: {
   equity: number;
 }) {
   await ensureRequiredAccounts();
+  const tertutup = await daftarPeriodeTertutup();
+  if (tertutup.size > 0) throw new ValidationError("Saldo awal tidak bisa diubah karena sudah ada bulan yang ditutup buku. Buka kembali bulan-bulan itu dulu kalau memang perlu koreksi.");
 
   const totals = computeOpeningBalanceTotals(input);
   if (!totals.balanced) {
@@ -83,7 +87,8 @@ export async function saveOpeningBalance(input: {
     }).returning({ id: journals.id });
     journalId = inserted[0]?.id;
   } else {
-    await db.update(journals).set({ date: now, description: "Opening Balance Setup" }).where(eq(journals.id, journalId));
+    // Tanggal jurnal saldo awal tidak digeser ke hari ini, supaya saldo awal tetap di awal pembukuan (arus kas per bulan tidak kacau).
+    await db.update(journals).set({ description: "Opening Balance Setup" }).where(eq(journals.id, journalId));
   }
 
   if (!journalId) throw new Error("Gagal membuat jurnal saldo awal");

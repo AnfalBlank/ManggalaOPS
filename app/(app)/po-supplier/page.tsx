@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PageWrapper } from "@/components/layout/page-wrapper";
 import { BarisPoSupplier } from "@/components/po/baris-po-supplier";
 import { PoSupplierDialog } from "@/components/po/po-dialogs";
+import { CreateExpenseDialog } from "@/components/forms/expense-dialogs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/state";
@@ -84,13 +85,25 @@ export default async function HalamanPoSupplier({ searchParams }: { searchParams
             title="PO ke supplier"
             description="Pesanan pembelian ke supplier: buat draf, terbitkan, kirim PDF, catat barang datang, dan pantau pembayarannya."
             actions={
-              bisaUbah ? (
-                <PoSupplierDialog
-                  suppliers={suppliers}
-                  poKlien={poKlien}
-                  tombol={<Button className="gap-2"><Plus className="size-4" /> Buat PO supplier</Button>}
+              <>
+                {/* Satu form untuk pembelian kecil / kebutuhan kantor / entertain tanpa PO supplier. Non-finance: diajukan dulu. */}
+                <CreateExpenseDialog
+                  ajukan={!bisaBayar}
+                  paymentAccounts={bayar?.paymentAccounts}
+                  projects={bayar?.projects}
+                  poKlien={bayar?.poKlien ?? poKlienList.filter((p) => !p.closedAt).map((p) => ({ id: p.id, poNumber: p.poNumber, clientName: p.clientName, projectId: p.projectId ?? null }))}
+                  poSupplier={bayar?.poSupplier}
+                  suppliers={bayar?.suppliers ?? suppliers.map((s) => ({ id: s.id, name: s.name }))}
+                  tombol={<Button variant="outline" className="gap-2"><Plus className="size-4" /> {bisaBayar ? "Pengeluaran / pembelian" : "Ajukan pembelian"}</Button>}
                 />
-              ) : null
+                {bisaUbah ? (
+                  <PoSupplierDialog
+                    suppliers={suppliers}
+                    poKlien={poKlien}
+                    tombol={<Button className="gap-2"><Plus className="size-4" /> Buat PO supplier</Button>}
+                  />
+                ) : null}
+              </>
             }
           />
 

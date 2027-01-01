@@ -61,7 +61,7 @@ export async function getRingkasanKeuangan(periode: PeriodeRingkasan, now = new 
   const { mulai, akhir, judul } = rentang(periode, now);
 
   const pembayaran = payments.filter((payment) => masukRentang(payment.date, mulai, akhir));
-  const pengeluaran = expenses.filter((expense) => masukRentang(expense.date, mulai, akhir));
+  const pengeluaran = expenses.filter((expense) => (expense.status ?? "Approved") === "Approved" && masukRentang(expense.date, mulai, akhir));
   const uangMasuk = pembayaran.reduce((sum, payment) => sum + (payment.amount ?? 0), 0);
   const uangKeluar = pengeluaran.reduce((sum, expense) => sum + (expense.amount ?? 0), 0);
 

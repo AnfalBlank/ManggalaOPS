@@ -8,6 +8,7 @@ import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { upsertInvoiceJournal } from "@/lib/business";
+import { pastikanPeriodeTerbuka } from "@/lib/periode-kunci";
 import { getInvoices } from "@/lib/data";
 import { parseMoneyInput } from "@/lib/money";
 import { createNotification } from "@/lib/notifications";
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
 
     const tanggal = body.date ? new Date(body.date) : new Date();
     ensure(!Number.isNaN(tanggal.getTime()), "Tanggal tagihan tidak valid");
+    await pastikanPeriodeTerbuka(tanggal);
     ensure(!dueDate || dueDate.getTime() >= tanggal.getTime(), "Jatuh tempo tidak boleh sebelum tanggal terbit");
     const penanda = await penandaTanganDari(body);
     const { invoiceId, nomor } = await db.transaction(async (tx) => {

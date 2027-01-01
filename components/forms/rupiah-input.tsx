@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/money";
 
-export function RupiahInput({ value, onChange, placeholder = "0" }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
+export function RupiahInput({ value, onChange, placeholder = "0", disabled }: { value: string; onChange: (value: string) => void; placeholder?: string; disabled?: boolean }) {
   const [internalValue, setInternalValue] = useState(formatMoneyInput(value));
 
   useEffect(() => {
@@ -36,6 +36,7 @@ export function RupiahInput({ value, onChange, placeholder = "0" }: { value: str
         onChange={handleChange}
         onBlur={handleBlur}
         placeholder={placeholder}
+        disabled={disabled}
       />
     </div>
   );

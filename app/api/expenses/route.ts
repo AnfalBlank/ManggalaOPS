@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 
 import { db } from "@/db";
-import { expenses, journalEntries } from "@/db/schema";
+import { expenses } from "@/db/schema";
 import { ensure, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
@@ -13,18 +13,9 @@ import { parseMoneyInput } from "@/lib/money";
 import { labelKategori } from "@/lib/expense-categories";
 import { createNotification } from "@/lib/notifications";
 import { getAccountMapping } from "@/lib/account-mapping";
-
-async function getAccountBalance(accountCode: string) {
-  const rows = await db.select({ balance: sql<number>`coalesce(sum(${journalEntries.debit}) - sum(${journalEntries.credit}), 0)` }).from(journalEntries).where(eq(journalEntries.accountCode, accountCode));
-  return rows[0]?.balance ?? 0;
-}
-
-async function ensureSufficientBalance(accountCode: string, amount: number) {
-  const balance = await getAccountBalance(accountCode);
-  if (amount > balance) {
-    throw new Error(`Saldo akun pembayaran tidak cukup. Tersedia ${balance.toLocaleString("id-ID")}, butuh ${amount.toLocaleString("id-ID")}.`);
-  }
-}
+import { pastikanPeriodeTerbuka } from "@/lib/periode-kunci";
+import { peringatanSaldo } from "@/lib/saldo-akun";
+import { tanggalTransaksiDariForm } from "@/lib/tanggal-lokal";
 
 export async function GET() {
   try {
@@ -36,9 +27,12 @@ export async function GET() {
   }
 }
 
+// Satu pintu untuk pengeluaran & permintaan pembelian. Admin/finance langsung mencatat (boleh "Disetujui");
+// peran lain hanya bisa mengajukan permintaan (status "Menunggu", belum memotong kas) yang nanti disetujui finance.
 export async function POST(request: NextRequest) {
   try {
-    const { user } = await requireRole(["admin", "finance"]);
+    const { user, role } = await requireRole(["admin", "finance", "sales", "project_manager"]);
+    const bolehSetujui = role === "admin" || role === "finance";
     const body = await request.json();
     const rawAmount = parseMoneyInput(body.amount);
     ensure(rawAmount > 0, "Nominal pengeluaran harus lebih dari 0");
@@ -51,14 +45,27 @@ export async function POST(request: NextRequest) {
     ensure(category.length > 0, "Kategori pengeluaran wajib diisi");
     const description = trimString(body.description, 500);
     ensure(description.length > 0, "Keterangan pengeluaran wajib diisi");
+    const status = bolehSetujui ? trimString(body.status, 50) || "Approved" : "Pending";
+    ensure(["Approved", "Pending"].includes(status), "Status pengeluaran tidak valid");
 
     const tautan = await bacaTautanBelanja(body);
     const barang = await bacaBarangBelanja(body, tautan);
-    const date = body.date ? new Date(body.date) : new Date();
-    ensure(!Number.isNaN(date.getTime()), "Tanggal tidak valid");
-    await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, konfirmasi: body.konfirmasiDobel === true });
+    const date = tanggalTransaksiDariForm(body.date);
+    ensure(date, "Tanggal tidak valid");
+    if (status === "Approved") await pastikanPeriodeTerbuka(date);
 
-    await ensureSufficientBalance(paymentAccountCode, computedTax.totalAmount);
+    const peringatan: string[] = [];
+    try {
+      await cekBelanjaDobel({ date, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, description, receiptUrl: tautan.receiptUrl, konfirmasi: body.konfirmasiDobel === true });
+    } catch (error) {
+      if (error instanceof BelanjaDobelError) peringatan.push(error.message);
+      else throw error;
+    }
+    if (status === "Approved" && body.konfirmasiDobel !== true) {
+      const p = await peringatanSaldo(paymentAccountCode, computedTax.totalAmount);
+      if (p) peringatan.push(p);
+    }
+    if (peringatan.length > 0) return NextResponse.json({ error: peringatan.join(" "), perluKonfirmasi: true }, { status: 409 });
 
     const inserted = await db.insert(expenses).values({
       date,
@@ -69,7 +76,7 @@ export async function POST(request: NextRequest) {
       taxPercent,
       taxAmount: computedTax.taxAmount,
       baseAmount: computedTax.baseAmount,
-      status: trimString(body.status, 50) || "Approved",
+      status,
       projectId: tautan.projectId,
       clientPoId: tautan.clientPoId,
       supplierPoId: tautan.supplierPoId,
@@ -81,14 +88,18 @@ export async function POST(request: NextRequest) {
     if (inserted[0]?.id) {
       await simpanBarangBelanja(inserted[0].id, barang);
       await upsertExpenseJournal(inserted[0].id);
-      await createNotification({ title: "Pengeluaran baru", message: `${labelKategori(category)} sebesar Rp ${computedTax.totalAmount.toLocaleString('id-ID')} dicatat.`, type: "warning", targetRole: "finance" });
-      await audit({ userId: user.id, action: "expense.create", entity: "expense", entityId: inserted[0].id, payload: { category, amount: computedTax.totalAmount, clientPoId: tautan.clientPoId, supplierPoId: tautan.supplierPoId } });
+      const nominal = `Rp ${computedTax.totalAmount.toLocaleString("id-ID")}`;
+      await createNotification(
+        status === "Pending"
+          ? { title: "Permintaan pengeluaran baru", message: `${user.name} mengajukan ${labelKategori(category)} ${nominal}: ${description}. Perlu disetujui.`, type: "warning", targetRole: "finance" }
+          : { title: "Pengeluaran baru", message: `${labelKategori(category)} sebesar ${nominal} dicatat.`, type: "warning", targetRole: "finance" },
+      );
+      await audit({ userId: user.id, action: "expense.create", entity: "expense", entityId: inserted[0].id, payload: { category, amount: computedTax.totalAmount, status, clientPoId: tautan.clientPoId, supplierPoId: tautan.supplierPoId } });
     }
 
-    const data = await db.select().from(expenses).orderBy(desc(expenses.id));
+    const data = bolehSetujui ? await db.select().from(expenses).orderBy(desc(expenses.id)) : [];
     return NextResponse.json({ ok: true, data });
   } catch (error) {
-    if (error instanceof BelanjaDobelError) return NextResponse.json({ error: error.message, perluKonfirmasi: true }, { status: 409 });
     return toErrorResponse(error, "Gagal mencatat pengeluaran");
   }
 }

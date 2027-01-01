@@ -5,7 +5,10 @@ import { rupiahPenuh, rupiahRingkas } from "@/components/dashboard/angka";
 import { GrafikArusKas } from "@/components/dashboard/grafik-arus-kas";
 import { KartuKpi, Perubahan } from "@/components/dashboard/kartu-kpi";
 import { AktivitasTerbaru, AlurPenjualan, KlienTerbesar, ProyekBerjalan } from "@/components/dashboard/panel-beranda";
-import { PusatTindakan, UmurPiutangPanel } from "@/components/dashboard/panel-interaktif";
+import { UmurPiutangPanel } from "@/components/dashboard/panel-interaktif";
+import { PanelTugas } from "@/components/dashboard/panel-tugas";
+import { roleLabels, type AppRole } from "@/lib/auth";
+import { getTugas } from "@/lib/tugas";
 import { PanelJanjiBayar } from "@/components/dashboard/panel-janji-bayar";
 import { getDaftarJanjiBayar } from "@/lib/penagihan";
 import { PageWrapper } from "@/components/layout/page-wrapper";
@@ -30,6 +33,9 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
     const kode = bacaPeriode(params.periode);
     const [d, user, janjiBayar] = await Promise.all([getDashboardData(kode), getCurrentUser(), getDaftarJanjiBayar().catch(() => [])]);
     const lihatUang = ["admin", "finance"].includes(user?.role ?? "");
+    const peran = (user?.role ?? "sales") as AppRole;
+    // To-do per user, diturunkan dari peringatan yang ada (tagihan telat, pembayaran belum dicek, rekonsiliasi, tutup buku, dst).
+    const tugas = await getTugas(peran, d).catch(() => []);
     const namaDepan = (user?.name ?? "").trim().split(/\s+/)[0] || "Tim";
     const periodeKecil = d.periode.frasa;
     const Periode = periodeKecil.charAt(0).toUpperCase() + periodeKecil.slice(1);
@@ -69,6 +75,8 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
             ))}
           </nav>
         </header>
+
+        <PanelTugas tugas={tugas} namaPeran={roleLabels[peran] ?? peran} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {lihatUang ? (
@@ -162,16 +170,7 @@ export default async function Dashboard({ searchParams }: { searchParams?: Promi
 
         {lihatUang && janjiBayar.length > 0 ? <PanelJanjiBayar data={janjiBayar} /> : null}
 
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-          <PusatTindakan
-            telat={d.telat}
-            nunggu={d.nunggu}
-            poJalan={d.poJalan}
-            jumlahTelat={d.piutang.jumlahLewat}
-            jumlahNunggu={d.jumlahNunggu}
-            jumlahPo={d.po.jalan}
-            lihatUang={lihatUang}
-          />
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <AlurPenjualan alur={lihatUang ? d.alur : d.alur.filter((a) => !a.uang)} />
           {lihatUang ? (
             <KlienTerbesar data={d.topKlien} labelPeriode={periodeKecil} />
