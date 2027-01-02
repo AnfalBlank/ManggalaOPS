@@ -34,18 +34,9 @@ export async function getOpeningBalance() {
   return await db.query.openingBalances.findFirst({ orderBy: desc(openingBalances.id) });
 }
 
-export function computeOpeningBalanceTotals(input: {
-  cashOnHand: number;
-  bankMandiri: number;
-  bankBca: number;
-  receivables: number;
-  fixedAssets: number;
-  liabilities: number;
-  equity: number;
-}) {
-  const totalDebit = input.cashOnHand + input.bankMandiri + input.bankBca + input.receivables + input.fixedAssets;
-  const totalCredit = input.liabilities + input.equity;
-  return { totalDebit, totalCredit, balanced: totalDebit === totalCredit };
+/** Modal awal = total aset − utang (boleh minus). Dengan begitu jurnal pembuka selalu seimbang. */
+export function hitungModalAwal(input: { cashOnHand: number; bankMandiri: number; bankBca: number; receivables: number; fixedAssets: number; liabilities: number }) {
+  return input.cashOnHand + input.bankMandiri + input.bankBca + input.receivables + input.fixedAssets - input.liabilities;
 }
 
 export async function saveOpeningBalance(input: {
@@ -55,20 +46,15 @@ export async function saveOpeningBalance(input: {
   receivables: number;
   fixedAssets: number;
   liabilities: number;
-  equity: number;
 }) {
   await ensureRequiredAccounts();
   const tertutup = await daftarPeriodeTertutup();
   if (tertutup.size > 0) throw new ValidationError("Saldo awal tidak bisa diubah karena sudah ada bulan yang ditutup buku. Buka kembali bulan-bulan itu dulu kalau memang perlu koreksi.");
 
-  const totals = computeOpeningBalanceTotals(input);
-  if (!totals.balanced) {
-    throw new Error(`Saldo awal tidak balance. Debit ${totals.totalDebit.toLocaleString("id-ID")} harus sama dengan Kredit ${totals.totalCredit.toLocaleString("id-ID")}.`);
-  }
-
+  const equity = hitungModalAwal(input);
   const existing = await getOpeningBalance();
   const now = new Date();
-  const payload = { ...input, updatedAt: now, createdAt: existing?.createdAt ?? now };
+  const payload = { ...input, equity, updatedAt: now, createdAt: existing?.createdAt ?? now };
 
   if (existing?.id) {
     await db.update(openingBalances).set(payload).where(eq(openingBalances.id, existing.id));
@@ -102,7 +88,7 @@ export async function saveOpeningBalance(input: {
     { journalId, accountCode: "1101", debit: input.receivables, credit: 0 },
     { journalId, accountCode: "1201", debit: input.fixedAssets, credit: 0 },
     { journalId, accountCode: "2001", debit: 0, credit: input.liabilities },
-    { journalId, accountCode: "3001", debit: 0, credit: input.equity },
+    { journalId, accountCode: "3001", debit: equity < 0 ? -equity : 0, credit: equity > 0 ? equity : 0 },
   ].filter((item) => item.debit > 0 || item.credit > 0);
 
   if (rows.length > 0) {

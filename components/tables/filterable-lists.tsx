@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Receipt } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Loader2, Receipt, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
@@ -31,6 +32,8 @@ import type { InvoiceListItem, LeadListItem, PaymentListItem } from "@/lib/types
 import { labelStatus, namaProyek } from "@/lib/label-status";
 import { isWithinPeriod, type FilterPeriod } from "@/lib/view-filters";
 import { MenuAksi } from "@/components/ui/menu-aksi";
+import { Button } from "@/components/ui/button";
+import { konfirmasi, toast } from "@/components/ui/notifikasi";
 import { PenagihanBadge } from "@/components/invoices/penagihan-badge";
 import { PenagihanDialog } from "@/components/invoices/penagihan-dialog";
 import { urlTtdUser } from "@/lib/ttd-user";
@@ -201,6 +204,40 @@ export function FilterableInvoicesTable({
 }) {
   const { query, setQuery, period, setPeriod, type, setType, page, setPage, pageSize, setPageSize, sort, setSort, klien, setKlien } = useFilterState(filters);
   const pilihanKlien = useMemo(() => opsiKlien(invoices), [invoices]);
+  const router = useRouter();
+  // Pilih beberapa tagihan (yang belum ada pembayarannya) untuk dihapus sekaligus, mis. tagihan yang tidak sengaja terbit dari penawaran.
+  const [dipilih, setDipilih] = useState<Set<number>>(new Set());
+  const [menghapus, setMenghapus] = useState(false);
+  const bisaDipilih = (i: InvoiceListItem) => !(i.amountPaid > 0);
+  const tandai = (id: number, ya: boolean) => setDipilih((s) => { const b = new Set(s); if (ya) b.add(id); else b.delete(id); return b; });
+
+  const hapusTerpilih = async () => {
+    const daftar = invoices.filter((i) => dipilih.has(i.id));
+    const total = daftar.reduce((t, i) => t + i.total, 0);
+    const setuju = await konfirmasi({
+      judul: `Hapus ${daftar.length} tagihan?`,
+      pesan: `Total ${formatCurrency(total)}. Tagihan dan jurnalnya dihapus permanen; surat jalan yang terhubung tetap ada tapi dilepas. Tagihan yang sudah ada pembayarannya atau bulannya sudah ditutup buku akan dilewati.`,
+      teksYa: "Hapus",
+      bahaya: true,
+    });
+    if (!setuju) return;
+    setMenghapus(true);
+    let berhasil = 0;
+    const gagal: string[] = [];
+    for (const i of daftar) {
+      const res = await fetch(`/api/invoices/${i.id}`, { method: "DELETE" });
+      if (res.ok) berhasil += 1;
+      else {
+        const data = await res.json().catch(() => ({}));
+        gagal.push(`${i.code}: ${data.error ?? "gagal"}`);
+      }
+    }
+    setMenghapus(false);
+    setDipilih(new Set());
+    if (berhasil) toast.success(`${berhasil} tagihan dihapus`);
+    if (gagal.length) toast.error(`${gagal.length} tagihan tidak bisa dihapus`, { description: gagal.slice(0, 5).join("\n") });
+    router.refresh();
+  };
 
   const filtered = useMemo(
     () => {
@@ -244,10 +281,31 @@ export function FilterableInvoicesTable({
           <option value="oldest">Terlama</option>
         </select>
       </div>
+      {dipilih.size > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm">
+          <span>
+            <b>{dipilih.size}</b> tagihan dipilih · {formatCurrency(invoices.filter((i) => dipilih.has(i.id)).reduce((t, i) => t + i.total, 0))}
+          </span>
+          <Button size="sm" variant="destructive" className="gap-1.5" disabled={menghapus} onClick={hapusTerpilih}>
+            {menghapus ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />} Hapus tagihan terpilih ({dipilih.size})
+          </Button>
+          <Button size="sm" variant="ghost" disabled={menghapus} onClick={() => setDipilih(new Set())}>Batal pilih</Button>
+        </div>
+      ) : null}
       <div className="w-full overflow-x-auto pb-4 md:rounded-xl md:border">
         <Table className="min-w-[980px] xl:min-w-0">
           <TableHeader className="bg-slate-50 sticky top-0 z-10">
             <TableRow>
+              <TableHead className="w-8">
+                <input
+                  type="checkbox"
+                  aria-label="Pilih semua tagihan di halaman ini yang belum ada pembayarannya"
+                  title="Pilih semua di halaman ini (yang belum ada pembayarannya)"
+                  className="size-4 accent-primary"
+                  checked={paged.filter(bisaDipilih).map((i) => i.id).length > 0 && paged.filter(bisaDipilih).map((i) => i.id).every((id) => dipilih.has(id))}
+                  onChange={(e) => setDipilih((s) => { const b = new Set(s); for (const id of paged.filter(bisaDipilih).map((i) => i.id)) { if (e.target.checked) b.add(id); else b.delete(id); } return b; })}
+                />
+              </TableHead>
               <TableHead>No. tagihan</TableHead>
               <TableHead>Klien & proyek</TableHead>
               <TableHead>Tanggal</TableHead>
@@ -259,7 +317,12 @@ export function FilterableInvoicesTable({
           </TableHeader>
           <TableBody>
             {paged.map((invoice) => (
-              <TableRow key={invoice.id}>
+              <TableRow key={invoice.id} className={dipilih.has(invoice.id) ? "bg-rose-50/60" : undefined}>
+                <TableCell className="w-8">
+                  {bisaDipilih(invoice) ? (
+                    <input type="checkbox" aria-label={`Pilih tagihan ${invoice.code}`} className="size-4 accent-primary" checked={dipilih.has(invoice.id)} onChange={(e) => tandai(invoice.id, e.target.checked)} />
+                  ) : null}
+                </TableCell>
                 <TableCell>
                   {invoice.code}
                   {invoice.quotationCode ? (

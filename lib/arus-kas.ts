@@ -16,6 +16,7 @@ export type KategoriArus =
   | "bank"
   | "prive"
   | "saldo-awal"
+  | "koreksi"
   | "lain";
 
 export const LABEL_KATEGORI_ARUS: Record<KategoriArus, string> = {
@@ -28,6 +29,7 @@ export const LABEL_KATEGORI_ARUS: Record<KategoriArus, string> = {
   bank: "Biaya bank",
   prive: "Penarikan pemilik",
   "saldo-awal": "Saldo awal pembukuan",
+  koreksi: "Koreksi saldo ke saldo aktual",
   lain: "Lain-lain",
 };
 
@@ -62,6 +64,7 @@ export async function hitungArusKas(periodeAkhir: string, jumlahBulan = 12, bari
   function kategori(daftar: BarisBuku[], masuk: boolean): KategoriArus {
     const ref = daftar[0].referenceId ?? "";
     if (ref === "opening_balance") return "saldo-awal";
+    if (ref.startsWith("penyesuaian:")) return "koreksi";
     if (ref.startsWith("payment:")) return "customer";
     const lawan = daftar.filter((b) => !kodeKas.has(b.accountCode)).map((b) => b.accountCode);
     if (ref.startsWith("expense:")) return lawan.includes(mapping.projectExpense) ? "proyek" : "operasional";

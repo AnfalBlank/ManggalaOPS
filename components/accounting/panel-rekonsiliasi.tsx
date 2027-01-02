@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardPaste, Link2, Loader2, RefreshCw, Unlink, Wand2 } from "lucide-react";
 
+import { DialogPenyesuaianSaldo } from "@/components/accounting/dialog-penyesuaian-saldo";
 import { DialogTransaksiKas, type Akun } from "@/components/accounting/dialog-transaksi-kas";
 import { rupiahPenuh } from "@/components/dashboard/angka";
 import { CreateExpenseDialog, type PoPilihan, type PoSupplierPilihan, type SupplierNama } from "@/components/forms/expense-dialogs";
@@ -133,6 +134,13 @@ export function PanelRekonsiliasi({
               <Input id="periode-rekon" type="month" value={periode} onChange={(e) => gantiPeriode(e.target.value)} className="w-40" />
             </div>
             <DialogTransaksiKas kasBank={kasBank} semuaAkun={semuaAkun} onTersimpan={muatUlang} />
+            {!terkunci ? (
+              <DialogPenyesuaianSaldo
+                periodeKoran={periode}
+                saldoKoran={Object.fromEntries((data?.ringkasan ?? []).map((r) => [r.akun.code, r.saldoBank]))}
+                onTersimpan={muatUlang}
+              />
+            ) : null}
           </div>
         </div>
         {terkunci ? <p className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-700">Buku bulan ini sudah ditutup, jadi hanya bisa dilihat.</p> : null}

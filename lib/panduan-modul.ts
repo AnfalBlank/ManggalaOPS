@@ -276,6 +276,14 @@ export const PANDUAN_LAIN: Panduan[] = [
           "Saat uang masuk, catat di menu Pembayaran masuk. Status tagihan berubah otomatis.",
         ],
       },
+      {
+        judul: "Menghapus tagihan yang salah sekaligus",
+        langkah: [
+          "Centang kotak di kiri tagihan yang mau dihapus (hanya tagihan yang belum ada pembayarannya). Kotak di judul kolom memilih semua di halaman ini.",
+          "Klik Hapus tagihan terpilih, periksa jumlah dan totalnya, lalu konfirmasi.",
+          "Tagihan beserta jurnal piutang & pendapatannya hilang. Tagihan yang tidak bisa dihapus (sudah dibayar atau bulannya sudah ditutup buku) dilewati dan disebutkan di pesan.",
+        ],
+      },
     ],
     tanyaJawab: [
       { tanya: "Tagihan tidak bisa dihapus.", jawab: "Tagihan yang sudah punya pembayaran tidak bisa dihapus. Hapus pembayarannya dulu bila memang salah." },

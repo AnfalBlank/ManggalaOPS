@@ -61,13 +61,13 @@ export function InvoiceRowActions({ row, clients }: { row: InvoiceListItem; clie
       <ConfirmDialog
         trigger={<Button variant="outline" size="sm" className="text-destructive"><Trash2 className="size-4" /> Hapus</Button>}
         title={`Hapus tagihan ${row.code}?`}
-        description="Tagihan dihapus permanen. Tagihan yang sudah ada pembayarannya tidak bisa dihapus."
+        description="Tagihan dan jurnalnya dihapus permanen. Surat jalan yang terhubung tetap ada, hanya dilepas dari tagihan ini. Tagihan yang sudah ada pembayarannya tidak bisa dihapus."
         confirmText="Hapus"
         variant="destructive"
         onConfirm={async () => {
           try {
-            await requestJson(`/api/invoices/${row.id}`, "DELETE");
-            toast.success("Tagihan dihapus");
+            const hasil = await requestJson(`/api/invoices/${row.id}`, "DELETE");
+            toast.success(hasil.suratJalanDilepas ? `Tagihan dihapus. ${hasil.suratJalanDilepas} surat jalan dilepas dari tagihan ini (tetap ada di menu Surat jalan).` : "Tagihan dihapus");
             router.refresh();
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Gagal menghapus tagihan");

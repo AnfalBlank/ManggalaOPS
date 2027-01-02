@@ -23,6 +23,19 @@ export const PANDUAN_AKUNTANSI: Panduan = {
       ],
     },
     {
+      judul: "Menyamakan saldo dengan kondisi sebenarnya",
+      langkah: [
+        "Bersihkan dulu tagihan yang salah (misalnya penawaran yang tidak sengaja jadi tagihan): di menu Tagihan centang tagihannya, lalu klik Hapus tagihan terpilih.",
+        "Catat pembayaran klien dan pengeluaran yang memang belum tercatat.",
+        "Di tab Rekonsiliasi bank pilih bulannya, klik Sesuaikan ke saldo aktual. Tanggalnya otomatis hari terakhir bulan itu (misalnya 31 Des 2026).",
+        "Isi saldo sebenarnya tiap rekening dari rekening koran. Kolom Selisih menunjukkan bedanya dengan aplikasi. Yang sudah benar boleh dikosongkan.",
+        "Isi juga total piutang yang benar (jumlah tagihan klien yang memang belum dibayar) bila masih berbeda setelah tagihan yang salah dihapus.",
+        "Modal boleh diisi nilai yang benar. Kalau dikosongkan, semua selisih masuk ke Modal. Kalau diisi, Modal dikoreksi ke nilai itu dan sisa selisih masuk ke Laba ditahan (akumulasi untung/rugi yang belum tercatat).",
+        "Klik Simpan penyesuaian. Semua koreksi dicatat sebagai satu jurnal yang selalu seimbang. Saldo rekening koran bulan itu ikut terisi sehingga rekonsiliasi langsung Cocok.",
+        "Lanjutkan ke tab Tutup buku untuk mengunci bulan tersebut.",
+      ],
+    },
+    {
       judul: "Transaksi kas lain",
       langkah: [
         "Di tab Rekonsiliasi bank, klik Transaksi kas lain untuk mencatat uang yang bukan pembayaran klien atau pengeluaran biasa.",
@@ -63,6 +76,16 @@ export const PANDUAN_AKUNTANSI: Panduan = {
       tanya: "Muncul pesan \"Buku sudah ditutup sampai …\" saat menyimpan.",
       jawab:
         "Tanggal transaksinya jatuh di bulan yang sudah ditutup. Pakai tanggal di bulan yang masih terbuka, atau minta Admin membuka kembali bulan tersebut di tab Tutup buku.",
+    },
+    {
+      tanya: "Tagihan Desember belum dibayar dan jatuh tempo Januari. Boleh tutup buku Desember?",
+      jawab:
+        "Boleh. Tutup buku hanya mengunci tanggal dan nilai transaksi bulan itu. Tagihannya tetap terbuka sebagai piutang; saat klien membayar di Januari, catat pembayarannya dengan tanggal Januari dan tagihan Desember itu akan lunas.",
+    },
+    {
+      tanya: "Modal awal saya salah / saldo awal tidak bisa disimpan karena harus seimbang.",
+      jawab:
+        "Di form saldo awal, Modal dihitung otomatis (total aset − utang), jadi selalu seimbang. Untuk membetulkan modal dan piutang yang sekarang, pakai Sesuaikan ke saldo aktual: isi saldo rekening, piutang, dan modal yang benar. Sisa selisihnya masuk ke Laba ditahan.",
     },
     {
       tanya: "Apakah tutup buku wajib tiap bulan?",

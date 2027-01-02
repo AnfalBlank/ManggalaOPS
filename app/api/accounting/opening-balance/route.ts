@@ -24,7 +24,6 @@ export async function POST(request: NextRequest) {
       receivables: parseMoneyInput(body.receivables),
       fixedAssets: parseMoneyInput(body.fixedAssets),
       liabilities: parseMoneyInput(body.liabilities),
-      equity: parseMoneyInput(body.equity),
     });
     return NextResponse.json({ ok: true, data });
   } catch (error) {

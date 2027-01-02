@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { penandaTanganDari } from "@/lib/penanda-tangan";
-import { clientPos, invoiceItems, invoices } from "@/db/schema";
+import { clientPos, deliveryOrders, invoiceItems, invoiceNotes, invoiceTerms, invoices } from "@/db/schema";
 import { ensure, ensurePositiveInt, nullableTrim, toErrorResponse, trimString } from "@/lib/api-helpers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
@@ -99,13 +99,19 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     await ensureInvoiceCanBeDeleted(invoiceId);
     const lama = await db.query.invoices.findFirst({ where: eq(invoices.id, invoiceId) });
     if (lama) await pastikanPeriodeTerbuka(lama.date);
+    // Data yang menempel ke tagihan ikut dibereskan supaya tidak mentok foreign key:
+    // catatan penagihan & jadwal termin ikut dihapus; surat jalan tetap ada tapi dilepas dari tagihan ini.
+    const suratJalan = await db.select({ id: deliveryOrders.id }).from(deliveryOrders).where(eq(deliveryOrders.invoiceId, invoiceId));
     await db.transaction(async (tx) => {
+      await tx.update(deliveryOrders).set({ invoiceId: null }).where(eq(deliveryOrders.invoiceId, invoiceId));
+      await tx.delete(invoiceNotes).where(eq(invoiceNotes.invoiceId, invoiceId));
+      await tx.delete(invoiceTerms).where(eq(invoiceTerms.invoiceId, invoiceId));
       await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
       await tx.delete(invoices).where(eq(invoices.id, invoiceId));
     });
     await deleteInvoiceJournal(invoiceId);
-    await audit({ userId: user.id, action: "invoice.delete", entity: "invoice", entityId: invoiceId });
-    return NextResponse.json({ ok: true, data: await getInvoices() });
+    await audit({ userId: user.id, action: "invoice.delete", entity: "invoice", entityId: invoiceId, payload: suratJalan.length ? { suratJalanDilepas: suratJalan.map((s) => s.id) } : undefined });
+    return NextResponse.json({ ok: true, suratJalanDilepas: suratJalan.length, data: await getInvoices() });
   } catch (error) {
     return toErrorResponse(error, "Failed to delete invoice");
   }

@@ -18,12 +18,11 @@ export function OpeningBalancePanel({ initial, mapping }: { initial?: { cashOnHa
   const [receivables, setReceivables] = useState(String(initial?.receivables ?? 0));
   const [fixedAssets, setFixedAssets] = useState(String(initial?.fixedAssets ?? 0));
   const [liabilities, setLiabilities] = useState(String(initial?.liabilities ?? 0));
-  const [equity, setEquity] = useState(String(initial?.equity ?? 0));
   const [saving, setSaving] = useState(false);
 
   const totalDebit = useMemo(() => parseMoneyInput(cashOnHand) + parseMoneyInput(bankMandiri) + parseMoneyInput(bankBca) + parseMoneyInput(receivables) + parseMoneyInput(fixedAssets), [cashOnHand, bankMandiri, bankBca, receivables, fixedAssets]);
-  const totalCredit = useMemo(() => parseMoneyInput(liabilities) + parseMoneyInput(equity), [liabilities, equity]);
-  const balanced = totalDebit === totalCredit;
+  // Modal awal dihitung otomatis (aset − utang) supaya jurnal pembuka selalu seimbang.
+  const modal = totalDebit - parseMoneyInput(liabilities);
 
   if (hidden) {
     return (
@@ -44,7 +43,8 @@ export function OpeningBalancePanel({ initial, mapping }: { initial?: { cashOnHa
       <CardContent className="p-6 space-y-5">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-foreground">Isi saldo awal</h2>
-          <p className="text-sm text-muted-foreground mt-1">Isi saldo awal tiap akun. Kode akun ikut pengaturan akun di Setelan.</p>
+          <p className="text-sm text-muted-foreground mt-1">Isi saldo tiap akun pada <b>awal pembukuan di aplikasi</b> (sebelum transaksi pertama dicatat). Modal dihitung otomatis. Kode akun ikut pengaturan akun di Setelan.</p>
+          <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900">Mau menyamakan saldo rekening dengan saldo <b>sekarang</b>? Jangan diisi di sini (transaksi sesudahnya akan terhitung dua kali). Pakai tombol <b>Sesuaikan ke saldo aktual</b> di tab Rekonsiliasi bank.</p>
           <div className="mt-2 text-xs text-muted-foreground space-y-1">
             <div>Kas → {mapping.cash}</div>
             <div>Bank Mandiri → {mapping.bankMandiri}</div>
@@ -62,25 +62,29 @@ export function OpeningBalancePanel({ initial, mapping }: { initial?: { cashOnHa
           <div className="grid gap-2"><Label>Saldo piutang</Label><RupiahInput value={receivables} onChange={setReceivables} placeholder="0" /></div>
           <div className="grid gap-2"><Label>Saldo aset tetap</Label><RupiahInput value={fixedAssets} onChange={setFixedAssets} placeholder="0" /></div>
           <div className="grid gap-2"><Label>Saldo kewajiban / utang</Label><RupiahInput value={liabilities} onChange={setLiabilities} placeholder="0" /></div>
-          <div className="grid gap-2"><Label>Modal awal</Label><RupiahInput value={equity} onChange={setEquity} placeholder="0" /></div>
+          <div className="grid gap-2">
+            <Label>Modal awal (otomatis)</Label>
+            <div className="flex h-9 items-center rounded-md border bg-muted/50 px-3 text-sm font-semibold tabular-nums">{formatCurrency(modal)}</div>
+            <p className="text-xs text-muted-foreground">= total aset − utang{modal < 0 ? " (minus: utang lebih besar dari aset)" : ""}</p>
+          </div>
         </div>
-        <div className={`rounded-xl border p-4 text-sm ${balanced ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
           <div className="font-semibold mb-2">Ringkasan jurnal pembuka</div>
           <div className="flex flex-col gap-1 text-muted-foreground">
-            <div>Total debit: <span className="font-semibold text-foreground">{formatCurrency(totalDebit)}</span></div>
-            <div>Total kredit: <span className="font-semibold text-foreground">{formatCurrency(totalCredit)}</span></div>
-            <div>Status: <span className={`font-semibold ${balanced ? "text-emerald-700" : "text-amber-700"}`}>{balanced ? "Seimbang" : "Belum seimbang"}</span></div>
+            <div>Total aset: <span className="font-semibold text-foreground">{formatCurrency(totalDebit)}</span></div>
+            <div>Utang + modal: <span className="font-semibold text-foreground">{formatCurrency(parseMoneyInput(liabilities) + modal)}</span></div>
+            <div>Status: <span className="font-semibold text-emerald-700">Seimbang (modal menyesuaikan otomatis)</span></div>
           </div>
         </div>
         <div className="flex gap-2">
-          <Button disabled={saving || !balanced} onClick={async () => {
+          <Button disabled={saving} onClick={async () => {
             if (!(await tanyaSimpan("Simpan saldo awal?", "Saldo awal dicatat sebagai jurnal pembukaan."))) return;
             try {
               setSaving(true);
               const response = await fetch('/api/accounting/opening-balance', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ cashOnHand, bankMandiri, bankBca, receivables, fixedAssets, liabilities, equity }),
+                body: JSON.stringify({ cashOnHand, bankMandiri, bankBca, receivables, fixedAssets, liabilities }),
               });
               const payload = await response.json().catch(() => ({}));
               if (!response.ok) {
