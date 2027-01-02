@@ -513,6 +513,22 @@ export const transaksiKas = sqliteTable('transaksi_kas', {
   amount: real('amount').notNull(),
   description: text('description').notNull(),
   referenceCode: text('reference_code'),
+  investasiId: integer('investasi_id').references(() => investasi.id),
+  createdBy: integer('created_by').references(() => users.id),
+  createdAt: integer('created_at', { mode: 'timestamp' }),
+});
+
+// Investasi Manggala ke klien: pokok ditempatkan (akun 1401) dengan return bulanan (akun 4004).
+// Semua uang keluar/masuknya dicatat di transaksi_kas dengan investasi_id.
+export const investasi = sqliteTable('investasi', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  clientId: integer('client_id').references(() => clients.id),
+  nama: text('nama').notNull(),
+  pokok: real('pokok').notNull(),
+  persenBulanan: real('persen_bulanan').notNull(),
+  tanggalMulai: integer('tanggal_mulai', { mode: 'timestamp' }).notNull(),
+  status: text('status').default('aktif').notNull(),
+  catatan: text('catatan'),
   createdBy: integer('created_by').references(() => users.id),
   createdAt: integer('created_at', { mode: 'timestamp' }),
 });

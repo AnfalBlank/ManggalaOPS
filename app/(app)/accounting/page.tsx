@@ -28,6 +28,8 @@ import { batasTutupBuku, daftarPeriodeTertutup, geserPeriode, labelPeriode } fro
 import { migrasiPembukuanSiap } from "@/lib/rekonsiliasi";
 import { getCurrentUser } from "@/lib/session-auth";
 import { daftarTransaksiKas } from "@/lib/transaksi-kas";
+import { daftarInvestasi, migrasiInvestasiSiap } from "@/lib/investasi";
+import { PanelInvestasi } from "@/components/accounting/panel-investasi";
 import { riwayatTutupBuku } from "@/lib/tutup-buku";
 import { keTanggalLokal } from "@/lib/tanggal-lokal";
 
@@ -48,7 +50,7 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
     // Pembukuan bulanan (0031): rekonsiliasi bank, arus kas, tutup buku.
     const sekarang = periodeSekarang();
     const bulanLalu = geserPeriode(sekarang, -1);
-    const siap = await migrasiPembukuanSiap();
+    const [siap, siapInvestasi] = await Promise.all([migrasiPembukuanSiap(), migrasiInvestasiSiap()]);
     const [kasBank, akunSemua, clients, invoiceOpsi, akunBayar, keuangan, arus, riwayat, batas, tertutup, user, transaksiKas] = await Promise.all([
       daftarAkunKasBank(),
       semuaAkun(),
@@ -61,8 +63,9 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
       batasTutupBuku(),
       daftarPeriodeTertutup(),
       getCurrentUser(),
-      siap ? daftarTransaksiKas(100) : Promise.resolve([]),
+      siap && siapInvestasi ? daftarTransaksiKas(100) : Promise.resolve([]),
     ]);
+    const investasi = siapInvestasi ? await daftarInvestasi() : [];
     const pesanMigrasi = siap ? null : (
       <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
         Tabel pembukuan baru belum dibuat di database (migrasi 0031). Rekonsiliasi, transaksi kas lain, dan tutup buku belum bisa disimpan sampai migrasi dijalankan.
@@ -108,6 +111,19 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
                       terkunciSampai={batas}
                     />
                   </>
+                ),
+              },
+              {
+                kode: "investasi",
+                label: "Investasi ke klien",
+                isi: (
+                  <PanelInvestasi
+                    data={investasi}
+                    siap={siapInvestasi}
+                    kasBank={kasBank}
+                    klien={clients.map((c) => ({ id: c.id, name: c.name }))}
+                    terkunciSampai={batas}
+                  />
                 ),
               },
               { kode: "arus-kas", label: "Arus kas bulanan", isi: <PanelArusKas bulan={arus.bulan} kesehatan={arus.kesehatan} tertutup={[...tertutup]} /> },

@@ -44,6 +44,17 @@ export const PANDUAN_AKUNTANSI: Panduan = {
       ],
     },
     {
+      judul: "Investasi ke klien (return bulanan)",
+      langkah: [
+        "Buka tab Investasi ke klien, klik Catat investasi. Isi klien, nilai pokok, return per bulan (misalnya 6%), tanggal dana dikirim, dan rekening sumber dana.",
+        "Dana itu tercatat sebagai aset Investasi ke klien, bukan biaya, jadi laba tidak berkurang. Saldo rekening berkurang sesuai nominalnya.",
+        "Setiap return masuk, klik Terima return pada investasinya. Nominal terisi otomatis (persen × sisa pokok); sesuaikan bila berbeda, pilih rekening dan tanggal masuknya. Dicatat sebagai pendapatan.",
+        "Kalau klien mengembalikan dana pokok (sebagian atau semua), klik Pengembalian pokok. Ini bukan pendapatan; sisa pokok berkurang.",
+        "Kalau menambah dana, klik Tambah dana. Setelah pokok kembali semua, klik Tandai selesai.",
+        "Investasi yang returnnya belum masuk ditandai \"Return kurang N bulan\" dan muncul sebagai tugas di Beranda.",
+      ],
+    },
+    {
       judul: "Arus kas bulanan",
       langkah: [
         "Buka tab Arus kas bulanan untuk melihat 12 bulan terakhir: saldo awal, uang masuk, uang keluar, dan saldo akhir.",
@@ -86,6 +97,11 @@ export const PANDUAN_AKUNTANSI: Panduan = {
       tanya: "Modal awal saya salah / saldo awal tidak bisa disimpan karena harus seimbang.",
       jawab:
         "Di form saldo awal, Modal dihitung otomatis (total aset − utang), jadi selalu seimbang. Untuk membetulkan modal dan piutang yang sekarang, pakai Sesuaikan ke saldo aktual: isi saldo rekening, piutang, dan modal yang benar. Sisa selisihnya masuk ke Laba ditahan.",
+    },
+    {
+      tanya: "Dana investasi ke klien dulu dicatat sebagai pengeluaran. Bagaimana?",
+      jawab:
+        "Hapus pengeluaran itu di Kas & pengeluaran, lalu catat ulang lewat tab Investasi ke klien dengan tanggal dan rekening yang sama. Dengan begitu dana tersebut menjadi aset, bukan biaya, dan laba tidak terpotong.",
     },
     {
       tanya: "Apakah tutup buku wajib tiap bulan?",

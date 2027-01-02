@@ -10,6 +10,7 @@ import { daftarAkunKasBank } from "@/lib/kas-bank";
 import { kunciTanggal, selisihHari } from "@/lib/masa-berlaku";
 import { getDaftarJanjiBayar, getRingkasanPenagihan } from "@/lib/penagihan";
 import { batasTutupBuku, geserPeriode, labelPeriode, rentangPeriode } from "@/lib/periode-kunci";
+import { daftarInvestasi, migrasiInvestasiSiap } from "@/lib/investasi";
 import { getClientPoList } from "@/lib/po";
 import { migrasiPembukuanSiap, ringkasanRekonsiliasi } from "@/lib/rekonsiliasi";
 import { getUtangSupplier } from "@/lib/utang-supplier";
@@ -169,6 +170,22 @@ async function tugasKeuangan(hariIni: string): Promise<Tugas[]> {
       jenis: "bayar",
       skor: tertua > 3 ? 68 : 50,
       mendesak: tertua > 3,
+    });
+  }
+
+  // 5b. Return investasi ke klien yang belum masuk.
+  const investasi = await aman(migrasiInvestasiSiap().then((ok) => (ok ? daftarInvestasi() : [])), []);
+  for (const inv of investasi) {
+    if (inv.status !== "aktif" || inv.kurangBulan <= 0) continue;
+    tugas.push({
+      kunci: `investasi-${inv.id}`,
+      judul: `Tagih return investasi ${inv.clientName ?? inv.nama}: kurang ${inv.kurangBulan} bulan`,
+      keterangan: `${inv.nama} · ${rp(inv.returnPerBulan)} per bulan${inv.returnTerakhir ? ` · terakhir masuk ${inv.returnTerakhir}` : " · belum pernah masuk"}. Kalau sudah masuk rekening, catat lewat Terima return.`,
+      href: "/accounting?tab=investasi",
+      jenis: "tagih",
+      skor: inv.kurangBulan > 1 ? 80 : 62,
+      mendesak: inv.kurangBulan > 1,
+      nilai: inv.returnPerBulan * inv.kurangBulan,
     });
   }
 
