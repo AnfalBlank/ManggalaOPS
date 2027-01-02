@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, HandCoins, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, FileText, HandCoins, Loader2, Plus, Trash2 } from "lucide-react";
 
+import { KolomPenandaTangan, usePenandaTangan } from "@/components/forms/pilih-penanda-tangan";
 import { RupiahInput } from "@/components/forms/rupiah-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +13,9 @@ import { Label } from "@/components/ui/label";
 import { konfirmasi, tanyaSimpan, toast } from "@/components/ui/notifikasi";
 import { Textarea } from "@/components/ui/textarea";
 import type { JenisGerakInvestasi, RingkasanInvestasi } from "@/lib/investasi";
+import { daftarPeriodeTagihan } from "@/lib/investasi-tagihan";
+import { batalkanTab, siapkanTab } from "@/lib/dokumen-pdf";
+import { urlTtdUser } from "@/lib/ttd-user";
 import { formatCurrency } from "@/lib/format";
 import { parseMoneyInput } from "@/lib/money";
 import { hariIniLokal } from "@/lib/tanggal-lokal";
@@ -19,6 +23,16 @@ import { cn } from "@/lib/utils";
 
 type Akun = { code: string; name: string };
 type Klien = { id: number; name: string };
+export type DokumenInvestasi = {
+  companyName?: string | null;
+  companyEmail?: string | null;
+  companyPhone?: string | null;
+  companyAddress?: string | null;
+  defaultSignatoryName?: string | null;
+  defaultSignatoryTitle?: string | null;
+  signatureImageUrl?: string | null;
+  stampImageUrl?: string | null;
+};
 
 const LABEL_GERAK: Record<JenisGerakInvestasi, string> = {
   pokok: "Dana dikirim",
@@ -216,7 +230,109 @@ function DialogGerak({ inv, jenis, kasBank, tombol }: { inv: RingkasanInvestasi;
   );
 }
 
-function KartuInvestasi({ inv, kasBank, terkunciSampai }: { inv: RingkasanInvestasi; kasBank: Akun[]; terkunciSampai: string | null }) {
+const rentang = (dari: string, sampai: string) => `${tgl(dari)} – ${tgl(sampai)}`;
+
+function DialogCetakTagihan({ inv, dokumen }: { inv: RingkasanInvestasi; dokumen: DokumenInvestasi }) {
+  const [buka, setBuka] = useState(false);
+  const periode = daftarPeriodeTagihan(inv);
+  const bawaan = [...periode].reverse().find((p) => !p.lunas) ?? periode[0];
+  const [ke, setKe] = useState(bawaan ? String(bawaan.ke) : "");
+  const [tunggakan, setTunggakan] = useState(true);
+  const [catatan, setCatatan] = useState("");
+  const [proses, setProses] = useState(false);
+  const ttd = usePenandaTangan(buka, { name: dokumen.defaultSignatoryName, title: dokumen.defaultSignatoryTitle });
+  const dipilih = periode.find((p) => String(p.ke) === ke);
+  const belumLunasSebelumnya = dipilih ? periode.filter((p) => p.ke < dipilih.ke && !p.lunas).sort((a, b) => a.ke - b.ke) : [];
+  const baris = dipilih ? [...(tunggakan ? belumLunasSebelumnya : []), dipilih] : [];
+  const total = baris.reduce((s, p) => s + p.nominal, 0);
+
+  const cetak = async () => {
+    if (!dipilih) return;
+    setProses(true);
+    siapkanTab();
+    try {
+      const { buatTagihanReturnPdf } = await import("@/lib/tagihan-return-pdf");
+      const t = ttd.terpilih;
+      await buatTagihanReturnPdf(
+        {
+          nomor: dipilih.nomor,
+          tanggal: hariIniLokal(),
+          jatuhTempo: dipilih.jatuhTempo,
+          klien: inv.clientName ?? inv.nama,
+          kontak: inv.clientContact,
+          alamat: inv.clientAddress,
+          namaInvestasi: inv.nama,
+          pokok: inv.sisaPokok,
+          persen: inv.persenBulanan,
+          baris: baris.map((p) => ({ keterangan: p.ke === dipilih.ke ? `Return investasi bulan ke-${p.ke}` : `Tunggakan return bulan ke-${p.ke}`, periode: rentang(p.dari, p.sampai), nominal: p.nominal })),
+          lunas: baris.every((p) => p.lunas),
+          catatan,
+          signatoryName: ttd.name || dokumen.defaultSignatoryName,
+          signatoryTitle: t?.jobTitle || ttd.title || dokumen.defaultSignatoryTitle,
+          signatureImageUrl: t ? urlTtdUser(t.id) : dokumen.signatureImageUrl,
+          stampImageUrl: dokumen.stampImageUrl,
+        },
+        dokumen,
+      );
+      setBuka(false);
+    } catch (e) {
+      batalkanTab();
+      toast.error(e instanceof Error ? e.message : "Gagal membuat PDF");
+    } finally {
+      setProses(false);
+    }
+  };
+
+  return (
+    <Dialog open={buka} onOpenChange={setBuka}>
+      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setBuka(true)} disabled={periode.length === 0}>
+        <FileText className="size-4" /> Cetak tagihan
+      </Button>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Cetak tagihan return</DialogTitle>
+          <DialogDescription>{inv.nama}. PDF hanya untuk dikirim ke klien; pembukuan baru berubah saat return diterima (Terima return).</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor={`t-periode-${inv.id}`}>Periode</Label>
+            <select id={`t-periode-${inv.id}`} className={kelasSelect} value={ke} onChange={(e) => setKe(e.target.value)}>
+              {periode.map((p) => (
+                <option key={p.ke} value={p.ke}>
+                  Bulan ke-{p.ke} · jatuh tempo {tgl(p.jatuhTempo)} · {p.lunas ? "Lunas" : p.sudahJatuhTempo ? "Belum dibayar" : "Belum jatuh tempo"}
+                </option>
+              ))}
+            </select>
+            {dipilih ? <p className="text-xs text-muted-foreground">Nomor {dipilih.nomor} · periode {rentang(dipilih.dari, dipilih.sampai)}</p> : null}
+          </div>
+          {belumLunasSebelumnya.length > 0 ? (
+            <label className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900">
+              <input type="checkbox" className="mt-0.5" checked={tunggakan} onChange={(e) => setTunggakan(e.target.checked)} />
+              <span>Sertakan tunggakan {belumLunasSebelumnya.length} bulan sebelumnya ({formatCurrency(belumLunasSebelumnya.reduce((s, p) => s + p.nominal, 0))})</span>
+            </label>
+          ) : null}
+          <p className="rounded-md bg-muted/50 p-2.5 text-sm">
+            Total ditagih: <b>{formatCurrency(total)}</b>
+            {dipilih?.lunas && baris.every((p) => p.lunas) ? <span className="ml-1 text-emerald-700">(sudah lunas, PDF diberi tanda LUNAS)</span> : null}
+          </p>
+          <KolomPenandaTangan p={ttd} className="" />
+          <div className="grid gap-1.5">
+            <Label htmlFor={`t-catatan-${inv.id}`}>Catatan tambahan (opsional)</Label>
+            <Textarea id={`t-catatan-${inv.id}`} rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Satu catatan per baris" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setBuka(false)}>Batal</Button>
+          <Button disabled={!dipilih || proses || total <= 0} onClick={cetak} className="gap-1.5">
+            {proses ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />} Lihat PDF
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function KartuInvestasi({ inv, kasBank, terkunciSampai, dokumen }: { inv: RingkasanInvestasi; kasBank: Akun[]; terkunciSampai: string | null; dokumen: DokumenInvestasi }) {
   const router = useRouter();
   const [rinci, setRinci] = useState(false);
   const aktif = inv.status === "aktif";
@@ -275,6 +391,7 @@ function KartuInvestasi({ inv, kasBank, terkunciSampai }: { inv: RingkasanInvest
           <div className="flex flex-wrap gap-2">
             <DialogGerak inv={inv} jenis="return" kasBank={kasBank} tombol={<Button size="sm" className="gap-1.5"><ArrowDownLeft className="size-4" /> Terima return</Button>} />
             <DialogGerak inv={inv} jenis="kembali" kasBank={kasBank} tombol={<Button size="sm" variant="outline" className="gap-1.5"><HandCoins className="size-4" /> Pengembalian pokok</Button>} />
+            <DialogCetakTagihan inv={inv} dokumen={dokumen} />
             <DialogGerak inv={inv} jenis="tambah" kasBank={kasBank} tombol={<Button size="sm" variant="outline" className="gap-1.5"><ArrowUpRight className="size-4" /> Tambah dana</Button>} />
           </div>
         ) : null}
@@ -326,7 +443,7 @@ function KartuInvestasi({ inv, kasBank, terkunciSampai }: { inv: RingkasanInvest
   );
 }
 
-export function PanelInvestasi({ data, kasBank, klien, terkunciSampai, siap }: { data: RingkasanInvestasi[]; kasBank: Akun[]; klien: Klien[]; terkunciSampai: string | null; siap: boolean }) {
+export function PanelInvestasi({ data, kasBank, klien, terkunciSampai, siap, dokumen }: { data: RingkasanInvestasi[]; kasBank: Akun[]; klien: Klien[]; terkunciSampai: string | null; siap: boolean; dokumen: DokumenInvestasi }) {
   const aktif = data.filter((d) => d.status === "aktif");
   const totalPokok = aktif.reduce((s, d) => s + d.sisaPokok, 0);
   const returnBulanan = aktif.reduce((s, d) => s + d.returnPerBulan, 0);
@@ -365,7 +482,7 @@ export function PanelInvestasi({ data, kasBank, klien, terkunciSampai, siap }: {
             <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Belum ada investasi. Klik Catat investasi untuk menambahkan.</p>
           ) : (
             <div className="grid gap-3">
-              {data.map((inv) => <KartuInvestasi key={inv.id} inv={inv} kasBank={kasBank} terkunciSampai={terkunciSampai} />)}
+              {data.map((inv) => <KartuInvestasi key={inv.id} inv={inv} kasBank={kasBank} terkunciSampai={terkunciSampai} dokumen={dokumen} />)}
             </div>
           )}
         </>

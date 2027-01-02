@@ -29,6 +29,7 @@ import { migrasiPembukuanSiap } from "@/lib/rekonsiliasi";
 import { getCurrentUser } from "@/lib/session-auth";
 import { daftarTransaksiKas } from "@/lib/transaksi-kas";
 import { daftarInvestasi, migrasiInvestasiSiap } from "@/lib/investasi";
+import { getAppSettings } from "@/lib/settings";
 import { PanelInvestasi } from "@/components/accounting/panel-investasi";
 import { riwayatTutupBuku } from "@/lib/tutup-buku";
 import { keTanggalLokal } from "@/lib/tanggal-lokal";
@@ -65,7 +66,7 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
       getCurrentUser(),
       siap && siapInvestasi ? daftarTransaksiKas(100) : Promise.resolve([]),
     ]);
-    const investasi = siapInvestasi ? await daftarInvestasi() : [];
+    const [investasi, setelan] = await Promise.all([siapInvestasi ? daftarInvestasi() : Promise.resolve([]), getAppSettings()]);
     const pesanMigrasi = siap ? null : (
       <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
         Tabel pembukuan baru belum dibuat di database (migrasi 0031). Rekonsiliasi, transaksi kas lain, dan tutup buku belum bisa disimpan sampai migrasi dijalankan.
@@ -123,6 +124,7 @@ export default async function AccountingPage({ searchParams }: { searchParams?: 
                     kasBank={kasBank}
                     klien={clients.map((c) => ({ id: c.id, name: c.name }))}
                     terkunciSampai={batas}
+                    dokumen={{ companyName: setelan.companyName, companyEmail: setelan.companyEmail, companyPhone: setelan.companyPhone, companyAddress: setelan.companyAddress, defaultSignatoryName: setelan.defaultSignatoryName, defaultSignatoryTitle: setelan.defaultSignatoryTitle, signatureImageUrl: setelan.signatureImageUrl, stampImageUrl: setelan.stampImageUrl }}
                   />
                 ),
               },

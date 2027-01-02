@@ -51,6 +51,7 @@ export const PANDUAN_AKUNTANSI: Panduan = {
         "Setiap return masuk, klik Terima return pada investasinya. Nominal terisi otomatis (persen × sisa pokok); sesuaikan bila berbeda, pilih rekening dan tanggal masuknya. Dicatat sebagai pendapatan.",
         "Kalau klien mengembalikan dana pokok (sebagian atau semua), klik Pengembalian pokok. Ini bukan pendapatan; sisa pokok berkurang.",
         "Kalau menambah dana, klik Tambah dana. Setelah pokok kembali semua, klik Tandai selesai.",
+        "Untuk menagih klien, klik Cetak tagihan, pilih bulannya, lalu Lihat PDF. Tunggakan bulan sebelumnya bisa ikut dicantumkan. Mencetak tagihan tidak mengubah pembukuan; bulan itu otomatis Lunas setelah returnnya dicatat lewat Terima return.",
         "Investasi yang returnnya belum masuk ditandai \"Return kurang N bulan\" dan muncul sebagai tugas di Beranda.",
       ],
     },

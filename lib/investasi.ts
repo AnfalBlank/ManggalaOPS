@@ -31,6 +31,8 @@ export type RingkasanInvestasi = {
   id: number;
   clientId: number | null;
   clientName: string | null;
+  clientContact: string | null;
+  clientAddress: string | null;
   nama: string;
   pokokAwal: number;
   persenBulanan: number;
@@ -70,6 +72,8 @@ export async function daftarInvestasi(now = new Date()): Promise<RingkasanInvest
         id: investasi.id,
         clientId: investasi.clientId,
         clientName: clients.name,
+        clientContact: clients.contactPerson,
+        clientAddress: clients.address,
         nama: investasi.nama,
         pokok: investasi.pokok,
         persenBulanan: investasi.persenBulanan,
@@ -102,6 +106,8 @@ export async function daftarInvestasi(now = new Date()): Promise<RingkasanInvest
       id: r.id,
       clientId: r.clientId,
       clientName: r.clientName,
+      clientContact: r.clientContact,
+      clientAddress: r.clientAddress,
       nama: r.nama,
       pokokAwal: r.pokok,
       persenBulanan: r.persenBulanan,
