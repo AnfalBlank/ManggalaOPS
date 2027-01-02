@@ -162,7 +162,7 @@ export async function buatTagihanReturnPdf(data: TagihanReturnPdf, kop: Kop) {
   doc.text(tanggalPanjang(data.tanggal), signX, y);
   y += 6;
   doc.text("Hormat kami,", signX, y);
-  drawSignatureAndStamp(doc, signX - 5, y + 10, ttd.signatureB64, ttd.stampB64);
+  drawSignatureAndStamp(doc, signX - 5, y + 12, ttd.signatureB64, ttd.stampB64);
   y += 35;
   doc.setFont("helvetica", "bold");
   doc.text(data.signatoryName || companyName, signX, y);

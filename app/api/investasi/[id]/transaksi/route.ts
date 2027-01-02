@@ -18,9 +18,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ensure(date.getTime() <= Date.now() + 60_000, "Tanggal tidak boleh di masa depan");
     const jenis = trimString(body.jenis, 20) as JenisGerakInvestasi;
     const amount = parseMoneyInput(body.amount);
-    const id = await catatGerakInvestasi(investasiId, { jenis, date, accountCode: trimString(body.accountCode, 20), amount, keterangan: nullableTrim(body.keterangan, 300) }, user.id);
-    await audit({ userId: user.id, action: `investasi.${jenis}`, entity: "investasi", entityId: investasiId, payload: { transaksiKasId: id, amount } });
-    return NextResponse.json({ ok: true, id });
+    const { id, status } = await catatGerakInvestasi(investasiId, { jenis, date, accountCode: trimString(body.accountCode, 20), amount, keterangan: nullableTrim(body.keterangan, 300) }, user.id);
+    await audit({ userId: user.id, action: `investasi.${jenis}`, entity: "investasi", entityId: investasiId, payload: { transaksiKasId: id, amount, status } });
+    return NextResponse.json({ ok: true, id, status });
   } catch (error) {
     return toErrorResponse(error, "Gagal menyimpan transaksi investasi");
   }

@@ -46,6 +46,8 @@ export type RingkasanInvestasi = {
   bulanJatuhTempo: number;
   kurangBulan: number;
   returnTerakhir: string | null;
+  /** Tanggal pengembalian pokok yang membuat sisa pokok 0 (null kalau masih ada sisa). */
+  tanggalLunasPokok: string | null;
   returnBulanIni: boolean;
   gerak: GerakInvestasi[];
 };
@@ -98,10 +100,23 @@ export async function daftarInvestasi(now = new Date()): Promise<RingkasanInvest
     const daftar: GerakInvestasi[] = milik.map((g) => ({ id: g.id, tanggal: kunciTanggal(g.date), jenis: jenisGerak(g), amount: g.amount, accountCode: g.accountCode, description: g.description }));
     const pertamaKeluar = daftar.find((g) => g.jenis === "pokok");
     for (const g of daftar) if (g.jenis === "pokok" && g !== pertamaKeluar) g.jenis = "tambah";
-    const sisaPokok = daftar.reduce((s, g) => (g.jenis === "pokok" || g.jenis === "tambah" ? s + g.amount : g.jenis === "kembali" ? s - g.amount : s), 0);
+    // Dana awal yang tidak dicatat lewat rekening (accountCode kosong) tetap dihitung sebagai pokok.
+    const dasar = pertamaKeluar ? 0 : r.pokok;
+    const sisaPokok = Math.max(0, Math.round(daftar.reduce((s, g) => (g.jenis === "pokok" || g.jenis === "tambah" ? s + g.amount : g.jenis === "kembali" ? s - g.amount : s), dasar)));
+    // Kapan pokok kembali semua (untuk investasi yang sudah selesai): return dihitung sampai tanggal itu saja.
+    let jalan = dasar;
+    let tanggalLunasPokok: string | null = null;
+    for (const g of daftar) {
+      if (g.jenis === "pokok" || g.jenis === "tambah") jalan += g.amount;
+      else if (g.jenis === "kembali") {
+        jalan -= g.amount;
+        if (jalan <= 0.5) tanggalLunasPokok = g.tanggal;
+      }
+      if (jalan > 0.5) tanggalLunasPokok = null;
+    }
     const returns = daftar.filter((g) => g.jenis === "return");
     const tanggalMulai = kunciTanggal(r.tanggalMulai);
-    const bulanJatuhTempo = r.status === "aktif" ? bulanBerjalan(tanggalMulai, hariIni) : returns.length;
+    const bulanJatuhTempo = r.status === "aktif" ? bulanBerjalan(tanggalMulai, hariIni) : tanggalLunasPokok ? Math.max(returns.length, bulanBerjalan(tanggalMulai, tanggalLunasPokok)) : returns.length;
     return {
       id: r.id,
       clientId: r.clientId,
@@ -119,7 +134,8 @@ export async function daftarInvestasi(now = new Date()): Promise<RingkasanInvest
       returnPerBulan: Math.round((Math.max(sisaPokok, 0) * r.persenBulanan) / 100),
       jumlahReturn: returns.length,
       bulanJatuhTempo,
-      kurangBulan: r.status === "aktif" ? Math.max(0, bulanJatuhTempo - returns.length) : 0,
+      kurangBulan: Math.max(0, bulanJatuhTempo - returns.length),
+      tanggalLunasPokok,
       returnTerakhir: returns.at(-1)?.tanggal ?? null,
       returnBulanIni: returns.some((g) => g.tanggal.slice(0, 7) === bulanIni),
       gerak: daftar,
@@ -199,10 +215,31 @@ export async function buatInvestasi(input: InputInvestasiBaru, userId: number) {
   return id;
 }
 
+/**
+ * Samakan status dengan sisa pokok: pokok kembali semua → "selesai"; pengembalian pokok dihapus sehingga
+ * ada sisa lagi → "aktif". `bukaLagi` hanya dipakai saat transaksi pengembalian pokok dihapus/diubah.
+ */
+export async function sinkronStatusInvestasi(investasiId: number, opsi: { bukaLagi?: boolean } = {}) {
+  const inv = (await daftarInvestasi()).find((i) => i.id === investasiId);
+  if (!inv) return null;
+  const punyaPengembalian = inv.gerak.some((g) => g.jenis === "kembali");
+  let status = inv.status;
+  if (inv.status === "aktif" && punyaPengembalian && inv.sisaPokok <= 0) status = "selesai";
+  else if (inv.status === "selesai" && opsi.bukaLagi && inv.sisaPokok > 0) status = "aktif";
+  if (status !== inv.status) await db.update(investasi).set({ status }).where(eq(investasi.id, investasiId));
+  return status;
+}
+
 export async function catatGerakInvestasi(investasiId: number, input: { jenis: JenisGerakInvestasi; date: Date; accountCode: string; amount: number; keterangan: string | null }, userId: number) {
   const inv = await db.query.investasi.findFirst({ where: eq(investasi.id, investasiId) });
   ensure(inv, "Investasi tidak ditemukan");
   ensure(["tambah", "kembali", "return"].includes(input.jenis), "Jenis transaksi tidak valid");
+  if (input.jenis === "kembali") {
+    const sisa = (await daftarInvestasi()).find((i) => i.id === investasiId)?.sisaPokok ?? 0;
+    ensure(input.amount <= sisa + 1, `Pengembalian melebihi sisa pokok (${Math.round(sisa).toLocaleString("id-ID")})`);
+  }
   const description = input.keterangan || `${LABEL_GERAK[input.jenis]}: ${inv.nama}`;
-  return simpanGerak({ investasiId, jenis: input.jenis, date: input.date, accountCode: input.accountCode, amount: input.amount, description, userId });
+  const id = await simpanGerak({ investasiId, jenis: input.jenis, date: input.date, accountCode: input.accountCode, amount: input.amount, description, userId });
+  const status = await sinkronStatusInvestasi(investasiId);
+  return { id, status };
 }

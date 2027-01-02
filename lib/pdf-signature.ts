@@ -30,41 +30,104 @@ export type SignatureStampOptions = {
 };
 
 /**
- * Draw signature image and/or stamp image onto the PDF at the specified position.
- *
- * Layout strategy:
- * - Signature: 35mm wide × 15mm tall — compact, sits between "Hormat Kami," and the name.
- * - Stamp: 22mm × 22mm — small circle/square overlaid on the left side of signature area.
- *   Slightly overlaps signature to look natural (like a real stamped document).
- *
- * @param doc - jsPDF document
- * @param x - left X of signature zone
- * @param y - top Y (just below "Hormat Kami,")
- * @param signatureB64 - pre-fetched base64 of signature
- * @param stampB64 - pre-fetched base64 of stamp
+ * Rapikan gambar TTD/cap sebelum masuk PDF: latar putih dijadikan transparan dan ruang kosong di sekeliling
+ * dipotong, supaya coretan tidak kecil/bergeser dan tidak menutupi teks. Gagal → kembalikan gambar asli.
  */
-export function drawSignatureAndStamp(
-  doc: jsPDF,
-  x: number,
-  y: number,
-  signatureB64: string | null,
-  stampB64: string | null,
-) {
-  // Signature: positioned centered in the gap between label and name.
+export async function rapikanGambarTtd(dataUrl: string | null): Promise<string | null> {
+  if (!dataUrl || typeof document === "undefined") return dataUrl;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = dataUrl;
+    });
+    const skala = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * skala));
+    const h = Math.max(1, Math.round(img.naturalHeight * skala));
+    const kanvas = document.createElement("canvas");
+    kanvas.width = w;
+    kanvas.height = h;
+    const ctx = kanvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h);
+    const px = data.data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (px[i] > 235 && px[i + 1] > 235 && px[i + 2] > 235) px[i + 3] = 0; // latar putih → transparan
+        if (px[i + 3] > 24) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) return dataUrl;
+    ctx.putImageData(data, 0, 0);
+    const pad = 2;
+    x0 = Math.max(0, x0 - pad);
+    y0 = Math.max(0, y0 - pad);
+    x1 = Math.min(w - 1, x1 + pad);
+    y1 = Math.min(h - 1, y1 + pad);
+    const hasil = document.createElement("canvas");
+    hasil.width = x1 - x0 + 1;
+    hasil.height = y1 - y0 + 1;
+    hasil.getContext("2d")?.drawImage(kanvas, x0, y0, hasil.width, hasil.height, 0, 0, hasil.width, hasil.height);
+    return hasil.toDataURL("image/png");
+  } catch {
+    return dataUrl;
+  }
+}
+
+/** Ambil gambar TTD/cap lalu rapikan (lihat rapikanGambarTtd). */
+export async function muatGambarTtd(url: string | null | undefined) {
+  return rapikanGambarTtd(await fetchImageBase64(url));
+}
+
+/** Tempel gambar di dalam kotak tanpa mengubah perbandingan lebar:tinggi. */
+function tempelPas(doc: jsPDF, b64: string, x: number, y: number, lebar: number, tinggi: number, rata: "tengah" | "bawah") {
+  let w = lebar;
+  let h = tinggi;
+  try {
+    const p = doc.getImageProperties(b64);
+    if (p.width > 0 && p.height > 0) {
+      const r = Math.min(lebar / p.width, tinggi / p.height);
+      w = p.width * r;
+      h = p.height * r;
+    }
+  } catch {
+    // ukuran tidak terbaca: pakai kotak penuh
+  }
+  const gx = x + (lebar - w) / 2;
+  const gy = rata === "bawah" ? y + tinggi - h : y + (tinggi - h) / 2;
+  doc.addImage(b64, "AUTO", gx, gy, w, h);
+}
+
+/**
+ * Tempel TTD dan/atau cap di antara "Hormat kami," dan nama.
+ * - TTD: muat di kotak 44×17 mm (perbandingan asli dijaga, rata bawah supaya dekat nama).
+ * - Cap: muat di kotak 24×24 mm, sedikit menimpa sisi kiri TTD seperti cap basah.
+ *
+ * @param x - kiri zona TTD
+ * @param y - atas zona (tepat di bawah "Hormat kami,")
+ */
+export function drawSignatureAndStamp(doc: jsPDF, x: number, y: number, signatureB64: string | null, stampB64: string | null) {
   if (signatureB64) {
     try {
-      doc.addImage(signatureB64, "AUTO", x + 5, y, 35, 15);
+      tempelPas(doc, signatureB64, x + 2, y, 44, 17, "bawah");
     } catch {
-      // silently skip if image is corrupt
+      // gambar rusak: lewati
     }
   }
-
-  // Stamp: overlaid on top-left of signature, slightly offset for natural look.
   if (stampB64) {
     try {
-      doc.addImage(stampB64, "AUTO", x - 2, y - 2, 22, 22);
+      tempelPas(doc, stampB64, x - 4, y - 3, 24, 24, "tengah");
     } catch {
-      // silently skip
+      // lewati
     }
   }
 }
@@ -73,9 +136,6 @@ export function drawSignatureAndStamp(
  * Pre-load both signature and stamp images in parallel.
  */
 export async function preloadSignatureStamp(options: SignatureStampOptions) {
-  const [signatureB64, stampB64] = await Promise.all([
-    fetchImageBase64(options.signatureImageUrl),
-    fetchImageBase64(options.stampImageUrl),
-  ]);
+  const [signatureB64, stampB64] = await Promise.all([muatGambarTtd(options.signatureImageUrl), muatGambarTtd(options.stampImageUrl)]);
   return { signatureB64, stampB64 };
 }

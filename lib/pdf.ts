@@ -18,6 +18,8 @@ type ReceiptPdfData = {
   signatoryTitle?: string | null;
   signatureImageUrl?: string | null;
   stampImageUrl?: string | null;
+  /** Tanggal kwitansi; kosong = hari ini. */
+  tanggal?: Date | null;
 };
 
 const formatCurrency = (amount: number) => {
@@ -62,7 +64,7 @@ export const generateKwitansiPDF = async (paymentData: ReceiptPdfData) => {
   // `id` = nomor kwitansi tersimpan: lama "KWT-PAY-0005", baru "0017/MUI/KW/XI/2026".
   const receiptNumber = paymentData.id.includes("/") || paymentData.id.startsWith("KWT-") ? paymentData.id : `KWT-${paymentData.id}`;
   const nomorPembayaran = paymentData.id.replace(/^KWT-/, "");
-  const today = format(new Date(), "dd MMMM yyyy", { locale: localeId });
+  const today = format(paymentData.tanggal ?? new Date(), "dd MMMM yyyy", { locale: localeId });
   const companyName = paymentData.companyName || "PT. Manggala Utama Indonesia";
   const companyEmail = paymentData.companyEmail || "admin@manggala-utama.id";
   const companyPhone = paymentData.companyPhone || "+62 878-8424-1703";
@@ -126,7 +128,7 @@ export const generateKwitansiPDF = async (paymentData: ReceiptPdfData) => {
   doc.setFontSize(8.5);
   doc.text(today, signatureX, ySign);
   doc.text("Penerima,", signatureX, ySign + 5);
-  drawSignatureAndStamp(doc, signatureX - 2, ySign + 7, sigStamp.signatureB64, sigStamp.stampB64);
+  drawSignatureAndStamp(doc, signatureX - 2, ySign + 6, sigStamp.signatureB64, sigStamp.stampB64);
   doc.setFont("helvetica", "bold");
   doc.text(signatoryName, signatureX, ySign + 26);
   doc.setLineWidth(0.2);

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, FileText, HandCoins, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, FileText, HandCoins, Loader2, Plus, Receipt, Trash2 } from "lucide-react";
 
 import { KolomPenandaTangan, usePenandaTangan } from "@/components/forms/pilih-penanda-tangan";
 import { RupiahInput } from "@/components/forms/rupiah-input";
@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { konfirmasi, tanyaSimpan, toast } from "@/components/ui/notifikasi";
 import { Textarea } from "@/components/ui/textarea";
 import type { JenisGerakInvestasi, RingkasanInvestasi } from "@/lib/investasi";
-import { daftarPeriodeTagihan } from "@/lib/investasi-tagihan";
+import { daftarPeriodeTagihan, nomorTagihanReturn, tambahBulan } from "@/lib/investasi-tagihan";
 import { batalkanTab, siapkanTab } from "@/lib/dokumen-pdf";
 import { urlTtdUser } from "@/lib/ttd-user";
 import { formatCurrency } from "@/lib/format";
@@ -168,11 +168,18 @@ function DialogGerak({ inv, jenis, kasBank, tombol }: { inv: RingkasanInvestasi;
 
   const jalan = async () => {
     const nominal = parseMoneyInput(isi.amount);
-    if (!(await tanyaSimpan(`${judul}?`, `${formatCurrency(nominal)} · ${kasBank.find((a) => a.code === isi.accountCode)?.name ?? isi.accountCode} · ${tgl(isi.date)}`))) return;
+    const ringkas = `${formatCurrency(nominal)} · ${kasBank.find((a) => a.code === isi.accountCode)?.name ?? isi.accountCode} · ${tgl(isi.date)}`;
+    const terakhir = jenis === "kembali" && nominal >= inv.sisaPokok;
+    if (terakhir) {
+      const pesan = `${ringkas}. Pokok kembali semua, investasi otomatis ditandai Selesai dan pengingat return berhenti.${
+        inv.kurangBulan > 0 ? ` Perhatian: masih ada return ${inv.kurangBulan} bulan (${formatCurrency(inv.kurangBulan * inv.returnPerBulan)}) yang belum dicatat. Tagih atau catat dulu lewat Terima return.` : ""
+      }`;
+      if (!(await konfirmasi({ judul: "Pengembalian pokok terakhir?", pesan, teksYa: "Simpan & tutup investasi", bahaya: inv.kurangBulan > 0 }))) return;
+    } else if (!(await tanyaSimpan(`${judul}?`, ringkas))) return;
     setSimpan(true);
     try {
-      await kirim(`/api/investasi/${inv.id}/transaksi`, "POST", { jenis, ...isi });
-      toast.success(`${judul} dicatat`);
+      const hasil = await kirim(`/api/investasi/${inv.id}/transaksi`, "POST", { jenis, ...isi });
+      toast.success(hasil.status === "selesai" && inv.status === "aktif" ? "Pokok kembali semua. Investasi ditandai selesai." : `${judul} dicatat`);
       setBuka(false);
       router.refresh();
     } catch (e) {
@@ -332,6 +339,95 @@ function DialogCetakTagihan({ inv, dokumen }: { inv: RingkasanInvestasi; dokumen
   );
 }
 
+const ROMAWI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+/** Isi kwitansi untuk satu transaksi masuk (return / pengembalian pokok). */
+function isiKwitansi(inv: RingkasanInvestasi, gerakId: number) {
+  const g = inv.gerak.find((x) => x.id === gerakId);
+  if (!g) return null;
+  const [y, m] = g.tanggal.split("-").map(Number);
+  const nomor = `${String(g.id).padStart(4, "0")}/MUI/KW-INV/${ROMAWI[m - 1]}/${y}`;
+  if (g.jenis === "return") {
+    const ke = inv.gerak.filter((x) => x.jenis === "return").findIndex((x) => x.id === g.id) + 1;
+    const dari = tambahBulan(inv.tanggalMulai, ke - 1);
+    const sampai = tambahBulan(inv.tanggalMulai, ke);
+    return { nomor, tanggal: g.tanggal, amount: g.amount, keterangan: `Pembayaran return investasi ${inv.nama} bulan ke-${ke} (periode ${tgl(dari)} – ${tgl(sampai)}), ${inv.persenBulanan}% per bulan. No. tagihan ${nomorTagihanReturn(inv.id, ke, sampai)}.` };
+  }
+  // Sisa pokok sesudah transaksi ini.
+  let sisa = inv.gerak.some((x) => x.jenis === "pokok") ? 0 : inv.pokokAwal;
+  for (const x of inv.gerak) {
+    if (x.jenis === "pokok" || x.jenis === "tambah") sisa += x.amount;
+    else if (x.jenis === "kembali") sisa -= x.amount;
+    if (x.id === g.id) break;
+  }
+  sisa = Math.max(0, Math.round(sisa));
+  return { nomor, tanggal: g.tanggal, amount: g.amount, keterangan: `Pengembalian pokok investasi ${inv.nama}. ${sisa > 0 ? `Sisa pokok setelah pembayaran ini ${formatCurrency(sisa)}.` : "Pokok investasi telah dikembalikan seluruhnya (lunas)."}` };
+}
+
+function DialogKwitansi({ inv, gerakId, dokumen }: { inv: RingkasanInvestasi; gerakId: number; dokumen: DokumenInvestasi }) {
+  const [buka, setBuka] = useState(false);
+  const [proses, setProses] = useState(false);
+  const ttd = usePenandaTangan(buka, { name: dokumen.defaultSignatoryName, title: dokumen.defaultSignatoryTitle });
+  const isi = isiKwitansi(inv, gerakId);
+  if (!isi) return null;
+
+  const cetak = async () => {
+    setProses(true);
+    siapkanTab();
+    try {
+      const { generateKwitansiPDF } = await import("@/lib/pdf");
+      const t = ttd.terpilih;
+      await generateKwitansiPDF({
+        id: isi.nomor,
+        client: inv.clientName ?? inv.nama,
+        amount: isi.amount,
+        description: isi.keterangan,
+        tanggal: new Date(`${isi.tanggal}T12:00:00+07:00`),
+        companyName: dokumen.companyName,
+        companyEmail: dokumen.companyEmail,
+        companyPhone: dokumen.companyPhone,
+        companyAddress: dokumen.companyAddress,
+        signatoryName: ttd.name || dokumen.defaultSignatoryName,
+        signatoryTitle: t?.jobTitle || ttd.title || dokumen.defaultSignatoryTitle,
+        signatureImageUrl: t ? urlTtdUser(t.id) : dokumen.signatureImageUrl,
+        stampImageUrl: dokumen.stampImageUrl,
+      });
+      setBuka(false);
+    } catch (e) {
+      batalkanTab();
+      toast.error(e instanceof Error ? e.message : "Gagal membuat kwitansi");
+    } finally {
+      setProses(false);
+    }
+  };
+
+  return (
+    <Dialog open={buka} onOpenChange={setBuka}>
+      <button type="button" aria-label="Kwitansi" title="Kwitansi untuk klien" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" onClick={() => setBuka(true)}>
+        <Receipt className="size-4" />
+      </button>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Kwitansi untuk klien</DialogTitle>
+          <DialogDescription>Bukti bahwa Manggala sudah menerima pembayaran ini.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 text-sm">
+          <div className="rounded-md bg-muted/50 p-2.5">
+            <div className="text-xs text-muted-foreground">No. {isi.nomor} · {tgl(isi.tanggal)}</div>
+            <div className="mt-1 font-semibold">{formatCurrency(isi.amount)}</div>
+            <div className="mt-1 text-xs">{isi.keterangan}</div>
+          </div>
+          <KolomPenandaTangan p={ttd} label="Penerima (tanda tangan)" className="" />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setBuka(false)}>Batal</Button>
+          <Button disabled={proses} onClick={cetak} className="gap-1.5">{proses ? <Loader2 className="size-4 animate-spin" /> : <Receipt className="size-4" />} Lihat kwitansi</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function KartuInvestasi({ inv, kasBank, terkunciSampai, dokumen }: { inv: RingkasanInvestasi; kasBank: Akun[]; terkunciSampai: string | null; dokumen: DokumenInvestasi }) {
   const router = useRouter();
   const [rinci, setRinci] = useState(false);
@@ -378,8 +474,8 @@ function KartuInvestasi({ inv, kasBank, terkunciSampai, dokumen }: { inv: Ringka
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">{inv.nama}</h3>
-            {!aktif ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Selesai</span> : null}
-            {aktif && inv.kurangBulan > 0 ? <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">Return kurang {inv.kurangBulan} bulan</span> : null}
+            {!aktif ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Selesai{inv.tanggalLunasPokok ? ` · pokok kembali ${tgl(inv.tanggalLunasPokok)}` : ""}</span> : null}
+            {inv.kurangBulan > 0 ? <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">Return kurang {inv.kurangBulan} bulan</span> : null}
             {aktif && inv.kurangBulan === 0 && inv.bulanJatuhTempo > 0 ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">Return lancar</span> : null}
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -387,6 +483,7 @@ function KartuInvestasi({ inv, kasBank, terkunciSampai, dokumen }: { inv: Ringka
           </p>
           {inv.catatan ? <p className="mt-1 text-xs text-muted-foreground">{inv.catatan}</p> : null}
         </div>
+        {!aktif ? <DialogCetakTagihan inv={inv} dokumen={dokumen} /> : null}
         {aktif ? (
           <div className="flex flex-wrap gap-2">
             <DialogGerak inv={inv} jenis="return" kasBank={kasBank} tombol={<Button size="sm" className="gap-1.5"><ArrowDownLeft className="size-4" /> Terima return</Button>} />
@@ -426,6 +523,7 @@ function KartuInvestasi({ inv, kasBank, terkunciSampai, dokumen }: { inv: Ringka
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className={cn("tabular-nums", masuk ? "text-emerald-700" : "text-rose-700")}>{masuk ? "+" : "−"}{formatCurrency(g.amount)}</span>
+                  {masuk ? <DialogKwitansi inv={inv} gerakId={g.id} dokumen={dokumen} /> : null}
                   {terkunci ? (
                     <span className="text-xs text-muted-foreground">Terkunci</span>
                   ) : (

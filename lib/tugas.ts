@@ -176,7 +176,7 @@ async function tugasKeuangan(hariIni: string): Promise<Tugas[]> {
   // 5b. Return investasi ke klien yang belum masuk.
   const investasi = await aman(migrasiInvestasiSiap().then((ok) => (ok ? daftarInvestasi() : [])), []);
   for (const inv of investasi) {
-    if (inv.status !== "aktif" || inv.kurangBulan <= 0) continue;
+    if (inv.kurangBulan <= 0) continue;
     tugas.push({
       kunci: `investasi-${inv.id}`,
       judul: `Tagih return investasi ${inv.clientName ?? inv.nama}: kurang ${inv.kurangBulan} bulan`,
